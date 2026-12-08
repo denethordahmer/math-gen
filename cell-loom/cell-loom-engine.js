@@ -350,8 +350,63 @@
     return out;
   }
 
-  function cellsIrregular(R, S, r) {
+  /* Cascade: the look of the original reference sheet. Each cell is repeated
+     as a set of copies shrinking toward one of its own corners, so the same
+     shape steps down through the cell with black between the steps. Because
+     the copies are of the cell's own polygon, every shape gets its own version
+     of the effect: triangles nest as triangles, hexagons as hexagons, and so
+     on. How deep the nest runs, which corner it leans toward and how far each
+     step shrinks all come from the seed. */
+  function cellsCascade(shape, R, S, r) {
+    var base = buildGrid(shape, R, S, r, false);
     var out = [];
+    var levels = 2 + Math.floor(r() * 3);
+    for (var i = 0; i < base.length; i++) {
+      var c = base[i];
+      var pts = c.pts;
+      if (pts.length < 3) continue;
+      var cen = centroidOf(pts);
+      /* lean the nest toward a corner of the cell, so the steps gather at one
+         end the way the reference does */
+      var corner = pts[Math.floor(r() * pts.length)];
+      var lean = 0.35 + r() * 0.4;
+      var ax = cen[0] + (corner[0] - cen[0]) * lean;
+      var ay = cen[1] + (corner[1] - cen[1]) * lean;
+      var f = 0.56 + r() * 0.16;
+      var cur = pts;
+      for (var l = 0; l < levels; l++) {
+        if (areaOf(cur) < S * S * 0.02) break;
+        out.push({ pts: cur, row: c.row, level: l });
+        /* shrink about the leaning point, which keeps each step inside the
+           one before it and leaves a black gap between them */
+        var nxt = [];
+        for (var p = 0; p < cur.length; p++) {
+          nxt.push([ax + (cur[p][0] - ax) * f, ay + (cur[p][1] - ay) * f]);
+        }
+        cur = nxt;
+      }
+    }
+    return out;
+  }
+
+  /* Plain square grid. The most legible of the lattices, and the one that
+     shows a cascade most clearly. */
+  function cellsSquare(R, S, r, offsetRows) {
+    var out = [];
+    var rows = Math.ceil(R / S) + 2;
+    var cols = Math.ceil(R / S) + 2;
+    for (var j = -rows; j <= rows; j++) {
+      var shift = offsetRows ? (j % 2 ? S * 0.2 : -S * 0.2) : 0;
+      for (var i = -cols; i <= cols; i++) {
+        var x0 = i * S + shift, y0 = j * S;
+        if (!keep(x0 + S / 2, y0 + S / 2, R, S)) continue;
+        out.push({ pts: [[x0, y0], [x0 + S, y0], [x0 + S, y0 + S], [x0, y0 + S]], row: j });
+      }
+    }
+    return out;
+  }
+
+  function cellsIrregular(R, S, r) {    var out = [];
     var rows = Math.ceil(R / S) + 2;
     var cols = Math.ceil(R / S) + 2;
     for (var j = -rows; j <= rows; j++) {
@@ -375,6 +430,7 @@
       case "trapezoid": return cellsTrapezoid(R, S, r, offsetRows);
       case "pentagon": return cellsPentagon(R, S, r);
       case "irregular": return cellsIrregular(R, S, r);
+      case "square": return cellsSquare(R, S, r, offsetRows);
       default: return cellsTriangle(R, S, r, offsetRows);
     }
   }
@@ -382,10 +438,11 @@
   /* Concentric rings of wedge cells, for radial, ring and spiral divisions.
      The outer radius reaches past the frame corners, so no black corner is
      left in a tall frame. */
-  function cellsRadial(R, S, r, spiral) {
+  function cellsRadial(R, S, r, spiral, stretch) {
     var out = [];
     var maxR = R;
-    var rings = clamp(Math.round(R / (S * 1.15)), 5, 26);
+    var ks = stretch && stretch > 1 ? stretch : 1;
+    var rings = clamp(Math.round(R / (S * 1.15 / Math.sqrt(ks))), 5, 26);
     var r0 = spiral ? maxR * 0.015 : 0, twist = r() * TAU;
     var golden = Math.PI * (3 - Math.sqrt(5));
     var grow = spiral ? Math.pow(maxR / Math.max(1, r0), 1 / Math.max(1, rings)) : 1;
@@ -394,7 +451,8 @@
       var r1 = spiral ? Math.min(maxR, r0 * grow) : (i + 1) / rings * maxR;
       if (r1 <= r0) r1 = r0 + maxR * 0.05;
       var mid = (r0 + r1) / 2;
-      var sectors = clamp(Math.round(TAU * mid / (S * 0.85)), 4, 96);
+      /* more wedges in a stretched ring, so the cells stay roughly square */
+      var sectors = clamp(Math.round(TAU * mid * Math.sqrt(ks) / (S * 0.85)), 4, 160);
       if (spiral) twist += golden * 0.6;
       for (var k = 0; k < sectors; k++) {
         var a0 = twist + k / sectors * TAU;
@@ -403,11 +461,11 @@
         var steps = mid > S ? 3 : 1;
         for (var s = 0; s <= steps; s++) {
           var a = a0 + (a1 - a0) * s / steps;
-          pts.push([Math.cos(a) * r0, Math.sin(a) * r0]);
+          pts.push([Math.cos(a) * r0, Math.sin(a) * r0 * ks]);
         }
         for (var s2 = steps; s2 >= 0; s2--) {
           var a2 = a0 + (a1 - a0) * s2 / steps;
-          pts.push([Math.cos(a2) * r1, Math.sin(a2) * r1]);
+          pts.push([Math.cos(a2) * r1, Math.sin(a2) * r1 * ks]);
         }
         out.push({ pts: pts, row: i, ring: i });
       }
@@ -421,7 +479,7 @@
      Every band uses a full disc of its own lattice; the band clip keeps only
      its slice. */
   function cellsMixed(R, S, r, offsetRows) {
-    var names = ["triangle", "hexagon", "rhombus", "kite", "trapezoid", "pentagon"];
+    var names = ["triangle", "hexagon", "rhombus", "trapezoid", "pentagon"];
     var bands = 2 + Math.floor(r() * 3);
     var out = [];
     for (var b = 0; b < bands; b++) {
@@ -543,13 +601,14 @@
     var disc = Math.hypot(W, H) / 2 * 1.12;
     var list, i;
 
-    /* seed-driven variation that cannot open a hole: the lattice is enlarged
-       slightly and turned about the frame centre, where the disc still covers
-       every corner */
-    var scale = 1 + (r() - 0.5) * 0.16;
-    var turn = (r() - 0.5) * 0.7;
-    var ox = (r() - 0.5) * S * 0.5;
-    var oy = (r() - 0.5) * S * 0.5;
+    /* Seed variation lives in colour, detail and cell splits. The lattice
+       itself stays square to the frame: a random tilt makes the result look
+       wonky and breaks the mirror across the centre. A slight growth keeps the
+       field past the corners without changing the angles. */
+    var scale = 1 + r() * 0.06;
+    var turn = 0;
+    var ox = 0;
+    var oy = 0;
     var rad = disc * scale;
 
     var radial = division === "radial" || division === "rings" || division === "spiral";
@@ -582,7 +641,16 @@
       list.dihedral = sym === "fold";
       scale = 1; turn = 0; ox = 0; oy = 0;
     } else if (radial) {
+      /* A round picture that stops at a circle shows its own outline, and in a
+         tall frame that outline lands on the left and right edges and reads as
+         cut off. So the rings are built out to the corners and beyond: the
+         pattern simply continues off every edge, with no circle to slice and
+         no black left anywhere. */
       list = cellsRadial(rad, S, r, division === "spiral");
+    } else if (division === "cascade") {
+      /* the cascade style is a nest of the chosen shape's own copies, so it
+         works on every shape in the list */
+      list = cellsCascade(shape, rad, S, r);
     } else if (shape === "mixed" || division === "mixed") {
       list = cellsMixed(rad, S, r, offsetRows);
     } else {
@@ -708,6 +776,17 @@
   function assignRegions(cells, count, method, W, H, r) {
     var i, c;
     var seeds = [];
+
+    /* Scattered seed points give organic colour fields. Without points the
+       nearest-seed test has nothing to compare against and every cell lands
+       in region 0, which is why blobs used to draw a single flat colour. */
+    if (method === "walk" || method === "blobs") {
+      var nSeeds = Math.max(3, count * 2);
+      for (var s = 0; s < nSeeds; s++) {
+        seeds.push({ x: r() * W, y: r() * H, k: s % count });
+      }
+    }
+
     var rows = [];
     for (i = 0; i < cells.length; i++) rows.push(cells[i].row || 0);
     var minRow = Math.min.apply(null, rows), maxRow = Math.max.apply(null, rows);
@@ -1016,12 +1095,34 @@
 
     /* Every random choice a cell needs is fixed here, once, so the symmetry
        pass can paint the same cells again and the halves match exactly. */
+    var heavyFill = fill === "subtess" || fill === "nested" ||
+                    fill === "rings" || fill === "dots";
+
+    /* The size that matters is the usual cell in this picture, not a fixed
+       slice of the frame. A dense setting has small cells everywhere, and a
+       frame-relative cut-off would mark every one of them plain. */
+    var sizes = [];
+    for (var sz = 0; sz < cells.length; sz++) {
+      var cSz = cells[sz];
+      cSz.inr = inradiusOf(cSz.pts);
+      if (cSz.inr > 0) sizes.push(cSz.inr);
+    }
+    sizes.sort(function (a, b) { return a - b; });
+    var median = sizes.length ? sizes[Math.floor(sizes.length / 2)] : 0;
+
     for (var wi = 0; wi < cells.length; wi++) {
       var c0 = cells[wi];
       c0.angle = (r() - 0.5) * 0.5;
       c0.black = voidMode === "random" && r() < 0.14;
       c0.hole = voidMode === "holes" && Math.min(
         c0.bb[2] - c0.bb[0], c0.bb[3] - c0.bb[1]) > 80;
+      /* A motif on every tiny cell turns the picture into one flat screen:
+         nothing reads as a shape and the colour fields vanish. Small cells
+         stay a flat colour, and the heavier motifs also skip part of the
+         mid-size cells, so the surface reads as inlay rather than patchwork. */
+      var skip = c0.inr < median * 0.6;
+      if (!skip && heavyFill && c0.inr < median * 1.15) skip = r() < 0.4;
+      c0.plain = skip;
     }
 
     var bandCount = cells.bands || 0;
@@ -1054,7 +1155,15 @@
         pathPoly(g, pts);
         g.clip();
 
-        drawCellTexture(g, cell, colour, "#060607", lw, fill, detail, W, H, unit);
+        if (c.plain) {
+          /* no motif: a flat field of colour, which is what lets a run of
+             cells read as one area instead of a tiled swatch */
+          pathPoly(g, pts);
+          g.fillStyle = colour;
+          g.fill();
+        } else {
+          drawCellTexture(g, cell, colour, "#060607", lw, fill, detail, W, H, unit);
+        }
 
         if (c.hole) {
           /* the hole is the cell's own shape, scaled down, so a wedge keeps a
@@ -1082,46 +1191,28 @@
       paint(0);
       ctx.restore();
     } else if (sym === "rotate" || sym === "fold") {
-      /* Turned pictures are painted once, then one wedge of that painting is
-         copied round the frame. Copying the finished pixels is exact for every
-         shape and every fold count: each copy is the same slice of the same
-         artwork, so the seams join perfectly and nothing is left black. */
+      /* Turned pictures are painted once onto a square sheet centred on the
+         frame, then wedge slices of that sheet are copied round the frame.
+         The sheet is built to the frame's corner distance, so every copy
+         reaches the corners: a frame-sized sheet would only cover a disc of
+         half the short side and slice the art off at the sides. */
       var k = fold, stepA = TAU / k;
-      var radius = Math.hypot(W, H);
+      var sheetR = Math.ceil(Math.hypot(W, H) / 2) + 2;
+      var radius = sheetR;
       var sheet = null;
       try {
         sheet = document.createElement("canvas");
-        sheet.width = W;
-        sheet.height = H;
+        sheet.width = sheetR * 2;
+        sheet.height = sheetR * 2;
       } catch (e) { sheet = null; }
 
       if (sheet && sheet.getContext) {
         var sctx = sheet.getContext("2d");
-        if (sym === "fold") {
-          /* dihedral: the wedge is a half wedge tall, mirrored into place */
-          sctx.save();
-          sctx.beginPath();
-          sctx.moveTo(W / 2, H / 2);
-          sctx.arc(W / 2, H / 2, radius,
-                   -Math.PI / 2 - stepA / 4, -Math.PI / 2 + stepA / 4);
-          sctx.closePath();
-          sctx.clip();
-          sctx.translate(W / 2, H / 2);
-          sctx.rotate(-stepA / 2);
-          sctx.translate(-W / 2, -H / 2);
-          paint(0, sctx);
-          sctx.restore();
-        } else {
-          sctx.save();
-          sctx.beginPath();
-          sctx.moveTo(W / 2, H / 2);
-          sctx.arc(W / 2, H / 2, radius,
-                   -Math.PI / 2 - stepA / 2, -Math.PI / 2 + stepA / 2);
-          sctx.closePath();
-          sctx.clip();
-          paint(0, sctx);
-          sctx.restore();
-        }
+        /* sheet coordinates: frame centre sits at (sheetR, sheetR) */
+        sctx.save();
+        sctx.translate(sheetR - W / 2, sheetR - H / 2);
+        paint(0, sctx);
+        sctx.restore();
 
         for (var wi2 = 0; wi2 < k; wi2++) {
           ctx.save();
@@ -1134,9 +1225,31 @@
           ctx.clip();
           ctx.translate(W / 2, H / 2);
           ctx.rotate(stepA * wi2);
-          if (sym === "fold" && (wi2 % 2)) ctx.scale(1, -1);
-          ctx.translate(-W / 2, -H / 2);
-          ctx.drawImage(sheet, 0, 0);
+
+          if (sym === "fold") {
+            /* mirror each half of the wedge about the wedge's centre line,
+               so the finished picture is symmetric about every fold */
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.arc(0, 0, radius * 1.5, -Math.PI / 2 - stepA / 2, -Math.PI / 2);
+            ctx.closePath();
+            ctx.clip();
+            ctx.drawImage(sheet, -sheetR, -sheetR);
+            ctx.restore();
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.arc(0, 0, radius * 1.5, -Math.PI / 2, -Math.PI / 2 + stepA / 2);
+            ctx.closePath();
+            ctx.clip();
+            ctx.scale(-1, 1);
+            ctx.drawImage(sheet, -sheetR, -sheetR);
+            ctx.restore();
+          } else {
+            ctx.drawImage(sheet, -sheetR, -sheetR);
+          }
           ctx.restore();
         }
       } else {
@@ -1173,8 +1286,8 @@
 
   root.CellLoom = {
     draw: draw,
-    shapes: ["triangle", "hexagon", "rhombus", "kite", "trapezoid", "pentagon", "irregular", "mixed"],
-    divisions: ["grid", "recursive", "fracture", "radial", "spiral", "brick", "rings", "zoom"],
+    shapes: ["triangle", "hexagon", "rhombus", "square", "trapezoid", "pentagon", "irregular", "mixed"],
+    divisions: ["grid", "recursive", "fracture", "cascade", "radial", "spiral", "brick", "rings", "zoom"],
     fills: ["subtess", "nested", "rings", "dots", "hatch", "cross", "chevron", "burst", "empty"],
     palettes: Object.keys(PALETTES),
     syms: ["none", "mirror", "rotate", "fold"],

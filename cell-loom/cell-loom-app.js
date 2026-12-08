@@ -40,11 +40,12 @@
   var NAMES = {
     shape: {
       triangle: "Triangle", hexagon: "Hexagon", rhombus: "Rhombus",
-      kite: "Kite", trapezoid: "Trapezoid", pentagon: "Pentagon",
+      trapezoid: "Trapezoid", pentagon: "Pentagon", square: "Square",
       irregular: "Irregular splits", mixed: "Mixed shapes"
     },
     division: {
       grid: "Even grid", recursive: "Recursive holes", fracture: "Random fracture",
+      cascade: "Cascade",
       radial: "Radial growth", spiral: "Spiral", brick: "Offset brick rows",
       rings: "Concentric rings", zoom: "Cropped zoom"
     },
@@ -54,7 +55,10 @@
       chevron: "Chevrons", burst: "Starbursts", empty: "Empty black"
     },
     sym: { none: "None", mirror: "Mirror", rotate: "Rotational", fold: "Fold" },
-    banding: { row: "Row", distance: "Distance", walk: "Random walk", noise: "Noise" },
+    banding: {
+      sector: "Sector", row: "Row", distance: "Distance", blobs: "Blobs",
+      walk: "Random walk", noise: "Noise"
+    },
     voids: {
       joins: "Black joins", random: "Random black cells",
       holes: "Holes in large cells", none: "None"

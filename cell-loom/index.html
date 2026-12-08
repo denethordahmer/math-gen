@@ -40,9 +40,9 @@
                 <option value="hexagon">Hexagon</option>
                 <option value="rhombus">Rhombus</option>
                 <option value="pentagon">Pentagon</option>
+                <option value="square">Square</option>
               </optgroup>
               <optgroup label="Cuts">
-                <option value="kite">Kite</option>
                 <option value="trapezoid">Trapezoid</option>
                 <option value="irregular">Irregular splits</option>
                 <option value="mixed">Mixed shapes</option>
@@ -58,6 +58,7 @@
               <option value="grid" selected>Even grid</option>
               <option value="recursive">Recursive holes</option>
               <option value="fracture">Random fracture</option>
+              <option value="cascade">Cascade</option>
               <option value="radial">Radial growth</option>
               <option value="spiral">Spiral</option>
               <option value="brick">Offset brick rows</option>
@@ -170,11 +171,13 @@
         </div>
 
         <div class="settingRow" data-key="banding">
-          <div class="settingRowInner"><span class="settingName">Band by</span><span class="settingVal" id="bandingVal">Row</span></div>
+          <div class="settingRowInner"><span class="settingName">Band by</span><span class="settingVal" id="bandingVal">Sector</span></div>
           <div class="settingControl">
             <select id="banding" class="bigSelect">
-              <option value="row" selected>Row</option>
+              <option value="sector" selected>Sector</option>
+              <option value="row">Row</option>
               <option value="distance">Distance</option>
+              <option value="blobs">Blobs</option>
               <option value="walk">Random walk</option>
               <option value="noise">Noise</option>
             </select>
