@@ -1,0 +1,31 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;padding:0;overflow:hidden;background:#060607}
+canvas{display:block;position:fixed;top:0;left:0}</style></head>
+<body><canvas id="c"></canvas>
+<script src="/storage/emulated/0/math-gen/cell-loom/cell-loom-engine.js"></script>
+<script>
+var q=new URLSearchParams(location.search);
+var N=Number(q.get('n')||512);
+var mask=q.get('mask')==='1';
+var c=document.getElementById('c'); c.width=N; c.height=N;
+c.style.width=N+'px'; c.style.height=N+'px';
+var ctx=c.getContext('2d');
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  ctx.lineTo(x+r,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+  ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y); ctx.closePath();
+}
+ctx.fillStyle='#060607'; ctx.fillRect(0,0,N,N);
+ctx.save();
+if(mask) roundRect(ctx,0,0,N,N,N*0.19); else roundRect(ctx,0,0,N,N,N*0.19);
+ctx.clip();
+// maskable needs the art inside a safe circle: inset by drawing a larger frame
+if(mask){ ctx.scale(1.34,1.34); ctx.translate(-N*0.127,-N*0.127); }
+window.CellLoom.draw(ctx, N, N, {shape:'triangle',division:'grid',fill:'subtess',
+  seed:'loom-icon-3', across:3.4, depth:0, detail:18, sym:'none', fold:6,
+  palette:'primary', colours:3, banding:'sector', saturation:95,
+  voids:'joins', gap:30, line:45, ground:'pure'});
+ctx.restore();
+</script></body></html>

@@ -95,6 +95,19 @@
     return Math.abs(a) / 2;
   }
 
+  /* Rough inradius: the radius of a circle that fits inside the cell. Motifs
+     use this rather than the bounding box, so they scale with the cell and
+     never spill into a neighbour. */
+  function inradiusOf(pts) {
+    var per = 0;
+    for (var i = 0, n = pts.length; i < n; i++) {
+      var j = (i + 1) % n;
+      per += Math.hypot(pts[j][0] - pts[i][0], pts[j][1] - pts[i][1]);
+    }
+    if (!per) return 0;
+    return 2 * areaOf(pts) / per;
+  }
+
   /* Move every vertex a distance d toward the cell's centre. This leaves the
      black joins between cells. */
   function shrink(pts, d) {
@@ -357,10 +370,14 @@
     var cx = W / 2, cy = H / 2;
     var maxR = Math.hypot(W, H) * 0.56;
     var rings = clamp(Math.round(Math.min(W, H) / (S * 1.15)), 4, 20);
-    var r0 = 0, twist = 0;
+    var r0 = spiral ? maxR * 0.02 : 0, twist = 0;
     var golden = Math.PI * (3 - Math.sqrt(5));
+    /* a spiral has to reach the frame in the number of rings allowed, so the
+       step is solved up front instead of guessed per ring */
+    var grow = spiral ? Math.pow(maxR / Math.max(1, r0), 1 / Math.max(1, rings)) : 1;
+
     for (var i = 0; i < rings; i++) {
-      var r1 = spiral ? r0 * 1.22 + maxR * 0.02 : (i + 1) / rings * maxR;
+      var r1 = spiral ? Math.min(maxR, r0 * grow) : (i + 1) / rings * maxR;
       if (r1 <= r0) r1 = r0 + maxR * 0.05;
       var mid = (r0 + r1) / 2;
       var sectors = clamp(Math.round(TAU * mid / (S * 0.85)), 4, 90);
@@ -382,7 +399,7 @@
         out.push({ pts: pts, row: i, ring: i });
       }
       r0 = r1;
-      if (r0 > maxR) break;
+      if (r0 >= maxR) break;
     }
     return out;
   }
@@ -700,7 +717,8 @@
     var w = bb[2] - bb[0], h = bb[3] - bb[1];
     if (w < 8 || h < 8) return;
     var cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2;
-    var m = Math.min(w, h);
+    /* scale motifs from the cell's inradius, so they sit inside the cell */
+    var m = Math.max(4, inradiusOf(cell.pts) * 2);
     var i, t;
 
     ctx.strokeStyle = colour;

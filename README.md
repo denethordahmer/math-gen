@@ -6,7 +6,7 @@ A small personal toolbox of drawing generators that run in the browser. It is a 
 
 The hub page is `index.html`. It shows one card per generator. Each generator sits in its own
 subfolder and carries its own `fonts/` folder and icons; the drawing engine, the one workflow and
-the documentation live at the top level, so the toolbox behaves as one app with five tools inside.
+the documentation live at the top level, so the toolbox behaves as one app with seven tools inside.
 
 | Tool | Folder | Styles | What it draws |
 | --- | --- | --- | --- |
@@ -15,6 +15,7 @@ the documentation live at the top level, so the toolbox behaves as one app with 
 | Thicket | `thicket/` | 10 | Botanical plates grown from a seed. |
 | Backdrop | `background-lab/` | 19 | Vivid radial mandalas, optical studies, and rich colour and cloth. Also supplies backgrounds to Flow Field, Inkwork Tiles and Thicket. |
 | Mandala | `mandala/` | 6 | Symmetric fractal and drawn rosettes, built for one-tap randomising. |
+| Cell Loom | `cell-loom/` | 8 shapes × 8 divisions | Hard-edged cell mosaics: nested colour bands around black cores. |
 
 ## Backgrounds
 
@@ -56,13 +57,13 @@ math-gen/
   icon-512.png        hub icon, large
   maskable-512.png    hub icon, cropped to a circle by phones
   .github/            the one upload workflow
-  flow-field/  inkwork-tiles/  thicket/  background-lab/  mandala/   one folder per tool
+  flow-field/  inkwork-tiles/  thicket/  background-lab/  mandala/  cell-loom/   one folder per tool
 ```
 
 Tool folders hold only what the tool loads: its HTML, CSS, scripts, fonts and icons. They have
 no README and no GitHub folder of their own; those belong to the toolbox.
 
-## Adding a sixth tool
+## Adding another tool
 
 1. Copy its folder in beside the others, so it sits next to `flow-field`, `inkwork-tiles`, `thicket` and `background-lab`.
 2. In `index.html`, copy one `<a class="card">` block and change the `href`, the icon path, the name, the description and the style count. The accent dot colour is set inline on the `swatch` span.
