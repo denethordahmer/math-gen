@@ -541,6 +541,120 @@
     };
   }
 
+  /* The box the ink actually occupies on a finished plate. Used to place the
+     medallion; a quarter-resolution scan is plenty for a bounding box. */
+  function inkBounds(ctx, W, H, minAlpha) {
+    var step = 2;
+    var floor = minAlpha === undefined ? 26 : minAlpha;
+    var data;
+    try { data = ctx.getImageData(0, 0, W, H).data; } catch (e) { return null; }
+    var x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (var y = 0; y < H; y += step) {
+      for (var x = 0; x < W; x += step) {
+        if (data[(y * W + x) * 4 + 3] < floor) continue;
+        if (x < x0) x0 = x; if (x > x1) x1 = x;
+        if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+    }
+    if (x1 < 0) return null;
+    return { x0: x0, y0: y0, x1: x1 + 1, y1: y1 + 1 };
+  }
+
+  /* =======================================================================
+     COMPOSE
+     One plate is printed in up to three passes, which is what stops the
+     forms reading as flat cut-outs:
+       1. a ground wash, a soft irregular field of colour behind everything
+       2. a ghost print of the same form, offset and blurred, in a second tone
+       3. the form itself, crisp, with a broken texture laid over it
+     The ghost is what gives the drawing a sense of depth and lets the eye
+     read a brush mark rather than a vector outline.
+     ======================================================================= */
+  function compose(S, form, W, H, p, ctx) {
+    var c = S.c || ctx;
+
+    var seeThrough = (p.bgTransparent === true || p.bgTransparent === "true");
+
+    /* 1. ground wash. Skipped for a see-through export, which must keep a
+       clean transparent field. */
+    /* A wash is only worth having when it sits against the background tone. On
+       a dark plate a pale wash turns the whole sheet to fog, so the wash
+       takes its colour from whichever end of the palette is furthest from the
+       background. */
+    var bgc = parseColor(S.p.bgColor || "#101010");
+    var lightBg = (bgc[0] * 0.3 + bgc[1] * 0.59 + bgc[2] * 0.11) / 255 > 0.55;
+    var washCol = lightBg ? S.cols[2] : S.cols[3];
+    var washA = (lightBg ? 0.10 : 0.07) + S.density * 0.05;
+    var blob = c.createRadialGradient(
+      S.cx - W * 0.06, H * 0.46, 0,
+      S.cx, H * 0.52, Math.max(W, H) * 0.62);
+    blob.addColorStop(0, rgba(washCol, washA));
+    blob.addColorStop(0.55, rgba(mixCol(washCol, S.cols[1], 0.5), washA * 0.35));
+    blob.addColorStop(1, "rgba(0,0,0,0)");
+    if (!seeThrough) {
+      c.fillStyle = blob;
+      c.fillRect(0, 0, W, H);
+    }
+
+    /* 2. ghost pass: the form again, shifted and softened, in a second tone */
+    var ghost = document.createElement("canvas");
+    ghost.width = W; ghost.height = H;
+    var gc = ghost.getContext("2d");
+    var sub = {};
+    for (var key in S) if (Object.prototype.hasOwnProperty.call(S, key)) sub[key] = S[key];
+    sub.c = gc;
+    sub.marks = 0;
+    sub.budget = S.budget;
+    form(sub);
+
+    var dx = W * (0.010 + rnd(S.seed, 3, 501) * 0.016) * (rnd(S.seed, 4, 502) > 0.5 ? 1 : -1);
+    var dy = H * (0.008 + rnd(S.seed, 5, 503) * 0.014);
+    c.save();
+    c.globalAlpha = 0.26;
+    if (c.filter !== undefined) c.filter = "blur(" + Math.max(1, Math.round(S.lw * 1.1)) + "px)";
+    c.globalCompositeOperation = "multiply";
+    c.drawImage(ghost, dx, dy);
+    c.restore();
+
+    /* the ghost is a drawn copy, so halve the budget rather than let it
+       starve the real pass */
+    S.marks = 0;
+
+    /* 3. the crisp form */
+    form(S);
+
+    /* broken texture over everything: short strokes that pick up the ink
+       and break the flat fills into a printed surface */
+    texture(S, W, H);
+    S.marks = 0;
+    S.budget = 4600;
+  }
+
+  /* A sparse field of short marks, angled with the seed, laid over the
+     finished plate. Kept light so it reads as paper tooth, not noise. */
+  function texture(S, W, H) {
+    var c = S.c;
+    var n = 90 + Math.round(S.density * 160);
+    c.save();
+    c.globalCompositeOperation = "source-atop";
+    for (var i = 0; i < n; i++) {
+      var x = rnd(S.seed, i, 601) * W;
+      var y = rnd(S.seed, i, 602) * H;
+      var a = (rnd(S.seed, i, 603) - 0.5) * 0.9 + S.curl * 0.5;
+      var len = S.lw * (1.4 + rnd(S.seed, i, 604) * 5.5);
+      var dark = rnd(S.seed, i, 605) > 0.42;
+      c.strokeStyle = dark
+        ? rgba(darken(S.cols[2], 0.45), 0.16)
+        : rgba(accent(S, 0.5), 0.20);
+      c.lineWidth = Math.max(0.5, S.lw * (0.16 + rnd(S.seed, i, 606) * 0.30));
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+      c.stroke();
+    }
+    c.restore();
+  }
+
   function draw(target, W, H, p) {
     p = p || {};
     var off = document.createElement("canvas");
@@ -551,7 +665,96 @@
     var forms = window.ThicketForms || {};
     var form = forms[S.style] || forms.tree;
 
-    if (typeof form === "function") form(S);
+    /* Medallion: everything is held inside a disc with a rim, so a root or a
+       frond can never run out past the circle. The drawing is measured first
+       and then shrunk to sit inside the circle, which keeps a tall crown or a
+       wide frond whole instead of slicing its edge off. Full bleed lets the
+       drawing run off the plate on purpose. */
+    var framed = (p.frame === "medallion");
+    var mR = Math.min(W, H) * 0.468;
+
+    if (framed) {
+      /* a tinted disc behind the subject, so the plate reads as a medallion
+         even where the artwork leaves gaps */
+      var g = c.createRadialGradient(S.cx, S.cy * 0.93, 0, S.cx, S.cy, mR);
+      g.addColorStop(0, rgba(lighten(S.cols[3], 0.55), 0.13));
+      g.addColorStop(0.70, rgba(mixCol(S.cols[2], S.cols[1], 0.45), 0.09));
+      g.addColorStop(1, "rgba(0,0,0,0.12)");
+      c.fillStyle = g;
+      c.beginPath(); c.arc(S.cx, S.cy, mR, 0, TAU); c.fill();
+
+      /* an engraved ground: short radial ticks, denser low down */
+      for (var hi = 0; hi < 132; hi++) {
+        var ha = (hi / 132) * TAU;
+        var drop = 0.5 + 0.5 * Math.sin(ha);
+        if (rnd(S.seed, hi, 401) > 0.34 + drop * 0.36) continue;
+        var r0 = mR * 0.90, r1 = mR * 0.975;
+        c.strokeStyle = rgba(darken(S.cols[3], 0.25), 0.10 + drop * 0.07);
+        c.lineWidth = Math.max(0.6, S.lw * 0.28);
+        c.beginPath();
+        c.moveTo(S.cx + Math.cos(ha) * r0, S.cy + Math.sin(ha) * r0);
+        c.lineTo(S.cx + Math.cos(ha) * r1, S.cy + Math.sin(ha) * r1);
+        c.stroke();
+      }
+    }
+
+    if (typeof form === "function" && !framed) {
+      compose(S, form, W, H, p, null);
+    }
+
+    if (framed && typeof form === "function") {
+      /* draw the plate once on its own, measure the ink, then place that
+         plate inside the disc */
+      var art = document.createElement("canvas");
+      art.width = W; art.height = H;
+      var ac = art.getContext("2d");
+      compose(buildState(ac, W, H, p), form, W, H, p, ac);
+
+      /* measure the drawn linework, not the soft haze behind it, or a faint
+         halo drags the box out and the subject shrinks to nothing */
+      var bb = inkBounds(ac, W, H, 110) || inkBounds(ac, W, H, 40);
+      if (bb) {
+        var aw = Math.max(1, bb.x1 - bb.x0);
+        var ah = Math.max(1, bb.y1 - bb.y0);
+        /* the corners of the plate must sit inside the rim, so the diagonal
+           sets the scale */
+        var fitR = mR * 0.885;
+        var s = Math.min(1.12, fitR / Math.hypot(aw / 2, ah / 2));
+        var mx = S.cx - (bb.x0 + aw / 2) * s;
+        var my = S.cy - (bb.y0 + ah / 2) * s;
+        c.drawImage(art, 0, 0, W, H, mx, my, W * s, H * s);
+      }
+    }
+
+    if (framed) {
+      /* keep only what falls inside the disc, then lay the rim on top */
+      c.save();
+      /* the mask must be fully opaque, or it dims the plate instead of
+         cropping it */
+      c.globalCompositeOperation = "destination-in";
+      c.fillStyle = "#000";
+      c.beginPath(); c.arc(S.cx, S.cy, mR, 0, TAU); c.fill();
+      c.restore();
+
+      var rimW = Math.max(1.2, mR * 0.012);
+      c.strokeStyle = rgba(accent(S, 0.30), 0.55);
+      c.lineWidth = rimW;
+      c.beginPath(); c.arc(S.cx, S.cy, mR - rimW * 0.5, 0, TAU); c.stroke();
+      c.strokeStyle = rgba(accent(S, 0.55), 0.26);
+      c.lineWidth = Math.max(0.7, rimW * 0.34);
+      c.beginPath(); c.arc(S.cx, S.cy, mR - rimW * 2.4, 0, TAU); c.stroke();
+      /* fine tick ring just inside the rim, the engraver's touch */
+      for (var ti = 0; ti < 180; ti++) {
+        var ta = (ti / 180) * TAU;
+        var t0 = mR - rimW * 3.4, t1 = mR - rimW * (ti % 5 === 0 ? 6.0 : 4.7);
+        c.strokeStyle = rgba(accent(S, 0.4), ti % 5 === 0 ? 0.34 : 0.20);
+        c.lineWidth = Math.max(0.6, rimW * 0.30);
+        c.beginPath();
+        c.moveTo(S.cx + Math.cos(ta) * t0, S.cy + Math.sin(ta) * t0);
+        c.lineTo(S.cx + Math.cos(ta) * t1, S.cy + Math.sin(ta) * t1);
+        c.stroke();
+      }
+    }
 
     var transparent = (p.bgTransparent === true || p.bgTransparent === "true");
     if (!transparent) {

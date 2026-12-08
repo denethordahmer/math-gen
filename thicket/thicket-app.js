@@ -16,7 +16,7 @@
 
   var CONTROLS = [
     "growthStyle", "seed", "scale", "reach", "depth", "curl", "density",
-    "lineWeight", "taper", "tips", "tipSize", "colourStyle", "fold",
+    "lineWeight", "taper", "tips", "tipSize", "frame", "colourStyle", "fold",
     "bambooCount", "bambooLeafLen", "fernCount", "fernSpacing",
     "colorScheme", "color1", "color2", "color3", "color4",
     "bgStyle", "bgColor", "bgColor2", "bgTransparent",
@@ -189,6 +189,7 @@
     });
     var names = { tree: "Tree of life", bamboo: "Grove", reed: "Fountain",
       mycelium: "Mycelium threads", fern: "Corner frames", coral: "Mandala",
+      ginkgo: "Ginkgo fan", willow: "Willow curtain",
       bramble: "Wreath", mushroom: "Mushroom stand", sporeprint: "Spore print",
       bloom: "Bloom" };
     $("sheetLabel").textContent = names[style] || "Settings";
@@ -275,11 +276,31 @@
   function renderPreview() { render.now(); }
   function schedule() { render.schedule(); }
 
+  /* fit the bitmap into the space between the top bar and the sheet, keeping
+     the chosen size's own ratio. Measuring rather than guessing the bar
+     heights is what keeps the art centred on a phone with a status-bar
+     cutout. */
   function layoutCanvas() {
-    canvas.style.top = "56px";
-    canvas.style.height = Math.max(100, window.innerHeight - 56 - 76) + "px";
+    var topEl = document.querySelector(".topBar");
+    var top = topEl ? topEl.getBoundingClientRect().bottom : 56;
+    var sheetRect = sheet.getBoundingClientRect();
+    var bottom = sheetRect.height + 10;
+    var availH = Math.max(120, window.innerHeight - top - bottom - 8);
+    var availW = Math.max(120, window.innerWidth - 24);
+    var sz = sizeNow();
+    var ar = sz[0] / sz[1];
+    var w = availW, h = w / ar;
+    if (h > availH) { h = availH; w = h * ar; }
+    canvas.style.width = Math.round(w) + "px";
+    canvas.style.height = Math.round(h) + "px";
+    canvas.style.top = Math.round(top + (availH - h) / 2) + "px";
+    canvas.style.left = Math.round((window.innerWidth - w) / 2) + "px";
   }
   window.addEventListener("resize", layoutCanvas);
+  /* the sheet animates its height, so re-fit when that animation settles */
+  if (window.ResizeObserver) {
+    new ResizeObserver(function () { layoutCanvas(); }).observe(sheet);
+  }
 
   /* ---------- saving ---------- */
   var toast = AppKit.makeToast(null, 2000);
@@ -308,8 +329,45 @@
     bramble:  ["fold", "density", "reach", "curl", "depth", "tips"],
     mushroom: ["density", "curl", "reach", "tips"],
     sporeprint: ["density", "reach", "tips"],
-    bloom:    ["fold", "density", "depth", "curl"]
+    bloom:    ["fold", "density", "depth", "curl"],
+    ginkgo:   ["density", "curl"],
+    willow:   ["density", "curl", "taper", "tips"]
   };
+
+  /* Settings each style needs to look like itself. Picking a style from the
+     list or landing on one from Randomise puts these values in, so no style
+     starts from another style's leftovers. Shape only: colour and size stay. */
+  var STYLE_DEFAULTS = {
+    tree:     { depth: 5, curl: 30, density: 55, taper: 55, reach: 72, lineWeight: 5, tips: "buds" },
+    bamboo:   { density: 45, curl: 18, reach: 78, lineWeight: 4, tips: "none" },
+    reed:     { density: 55, curl: 42, reach: 70, lineWeight: 4, tips: "buds" },
+    mycelium: { depth: 4, curl: 46, density: 60, taper: 42, reach: 74, lineWeight: 4, tips: "dots" },
+    fern:     { curl: 34, density: 60, reach: 80, lineWeight: 5, tips: "none" },
+    coral:    { fold: 8, depth: 4, curl: 38, density: 55, reach: 74, lineWeight: 5, tips: "dots" },
+    bramble:  { fold: 6, depth: 4, curl: 52, density: 60, reach: 70, lineWeight: 5, tips: "leaves" },
+    mushroom: { density: 50, curl: 22, reach: 64, lineWeight: 5, tips: "none" },
+    sporeprint: { density: 58, curl: 28, reach: 60, lineWeight: 4, tips: "dots" },
+    bloom:    { fold: 9, depth: 4, curl: 30, density: 55, reach: 68, lineWeight: 5, tips: "none" },
+    ginkgo:   { density: 55, curl: 26, reach: 72, lineWeight: 5, tips: "leaves" },
+    willow:   { density: 60, curl: 40, taper: 60, reach: 74, lineWeight: 4, tips: "buds" }
+  };
+
+  function applyStyleDefaults(style) {
+    var d = STYLE_DEFAULTS[style];
+    if (!d) return;
+    Object.keys(d).forEach(function (id) {
+      var el = $(id);
+      if (el) el.value = d[id];
+    });
+  }
+
+  /* A style can only be judged on its own settings, so picking one from the
+     list gives it its own tuned settings. A saved look or a restored recipe
+     sets the controls directly and never hits this. */
+  $("growthStyle").addEventListener("change", function () {
+    applyStyleDefaults($("growthStyle").value);
+    syncAllBadges();
+  });
 
   function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
 
@@ -331,17 +389,26 @@
     return pick(words) + "-" + Math.floor(Math.random() * 8999);
   }
 
-  /* Keeps your style, size, background and transparency. */
+  /* Every style is fair game. Size, background and transparency stay. */
   function randomizeAll() {
+    /* one entry per Style option, in the order they are listed */
+    var style = pick(Array.from($("growthStyle").options).map(function (o) { return o.value; }));
+    $("growthStyle").value = style;
+    applyStyleDefaults(style);
     $("seed").value = randomSeed();
-    (STYLE_RANDOM[$("growthStyle").value] || []).forEach(randomizeControl);
+    (STYLE_RANDOM[style] || []).forEach(randomizeControl);
+    updateVisibility();
     $("reach").value = String(40 + Math.floor(Math.random() * 61));
     $("scale").value = (0.7 + Math.floor(Math.random() * 11) * 0.1).toFixed(2).replace(/0$/, "");
     $("lineWeight").value = String(2 + Math.floor(Math.random() * 8));
     $("colourStyle").value = pick(["fade", "limb", "random"]);
+    /* mostly the medallion, sometimes full bleed, so Randomise shows both */
+    $("frame").value = pick(["medallion", "medallion", "medallion", "full"]);
     var c1 = hslHex(Math.random() * 360, 45 + Math.random() * 35, 40 + Math.random() * 20);
     setColor("color1", c1);
-    $("colorScheme").value = pick(BUILD_SCHEMES);
+    /* Any scheme, custom included. The built ones are rolled from the fresh
+       Colour 1; the fixed ones carry their own colours and background. */
+    $("colorScheme").value = pick(Array.from($("colorScheme").options).map(function (o) { return o.value; }));
     applyScheme($("colorScheme").value);
     syncAllBadges();
     schedule();
@@ -444,6 +511,8 @@
       var el = $(id);
       if (el && data[id] !== undefined) el.value = data[id];
     });
+    /* looks saved before the Frame row existed have no value for it */
+    if (data.frame === undefined) $("frame").value = "medallion";
     COLOR_IDS.forEach(function (id) { setColor(id, $(id).value); });
     setTransparent($("bgTransparent").value === "true");
     syncAllBadges();

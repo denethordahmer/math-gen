@@ -33,7 +33,10 @@
     var c = S.c;
     c.lineCap = "round"; c.lineJoin = "round";
 
-    var baseY = S.H * 1.015;
+    /* The ground is the bottom of the plate. The trunk starts there and grows
+       up; roots fan out of the same point. The old version started the trunk
+       below the roots, so it ran down through them and off the plate. */
+    var baseY = S.H * 0.945;
     var crownH = S.H * (0.50 + S.reachF * 0.20);
     var trunkH = crownH * 0.40;
     var crownY = baseY - trunkH;
@@ -49,20 +52,44 @@
     B.tickRing(S, S.cx, CY, R * 1.06, 96, R * 0.026, Math.max(0.4, S.lw * 0.26),
       accent(S, 0.2), 0.32);
 
-    /* roots, planted in the bottom edge */
-    [0.22, 0.62, 1.04].forEach(function (spread, ri) {
+    /* Roots fan out of the root crown at the foot of the trunk and sweep down to
+       the ground line. They never reach past it, so nothing hangs off the
+       plate. The last pair runs almost flat, which gives the tree a base. */
+    [0.10, 0.52, 0.96].forEach(function (spread, ri) {
       B.mirrorX(S, function () {
-        var tip = B.fit(S, S.cx + S.W * (0.09 + spread * 0.085), S.H * (0.958 + ri * 0.012));
-        var p = B.bendTo(S.cx, S.H * 0.900, tip[0], tip[1],
-          HALF - 0.12 + spread * 0.55, HALF * 0.50 + spread * 0.33);
-        B.ribbon(S, B.spine(p[0], p[1], p[2], p[3], 10, 0, S.seed, ri + 3),
-          wBase * (0.48 - ri * 0.10), wBase * 0.04, tone(S, 0.03, ri + 1), null, 0.95);
+        var springX = S.cx + S.W * (0.006 + ri * 0.010);
+        var tip = B.fit(S,
+          S.cx + S.W * (0.055 + spread * 0.115),
+          baseY + S.H * (0.012 + (0.055 - ri * 0.016)));
+        var p = B.bendTo(springX, baseY - trunkH * 0.10, tip[0], tip[1],
+          HALF + 0.30 - ri * 0.22, HALF - 0.28 + spread * 0.42, 0.46);
+        B.ribbon(S, B.spine(p[0], p[1], p[2], p[3], 12, S.H * 0.004 * S.curl, S.seed, ri + 3),
+          wBase * (0.44 - ri * 0.085), wBase * 0.03, tone(S, 0.03, ri + 1), null, 0.95);
       });
     });
 
-    /* trunk, with an engraved centre line */
+    /* the root crown: a flare where trunk and roots meet, so the joint reads
+       as one plant rather than three lines crossing */
+    B.mirrorX(S, function () {
+      var p = B.bendTo(S.cx, baseY - trunkH * 0.16, S.cx + wBase * 0.85, baseY,
+        HALF, HALF - 0.55, 0.40);
+      B.ribbon(S, B.spine(p[0], p[1], p[2], p[3], 8, 0, S.seed, 9),
+        wBase * 0.34, wBase * 0.10, tone(S, 0.02, 0), null, 0.92);
+    });
+
+    /* a shallow mound behind the roots, so the tree is planted, not dropped */
+    B.haze(S, S.cx, baseY + S.H * 0.010, S.W * 0.20, S.cols[2], 0.16);
+    for (var gr = 0; gr < 6; gr++) {
+      var gx = S.cx + (gr - 2.5) * S.W * 0.050;
+      B.ink(S, gx, baseY + S.H * 0.006, gx + (gr - 2.5) * S.W * 0.010,
+        baseY - S.H * (0.008 + rnd(S.seed, gr, 72) * 0.012),
+        Math.max(0.4, S.lw * 0.26), tone(S, 0.42, gr), 0.30);
+    }
+
+    /* trunk, with an engraved centre line. It springs from just above the
+       root crown and swells slightly at the foot. */
     var tPts = B.spine(
-      [S.cx, baseY],
+      [S.cx, baseY - trunkH * 0.06],
       [S.cx - S.W * 0.009, baseY - trunkH * 0.40],
       [S.cx + S.W * 0.010, baseY - trunkH * 0.76],
       [S.cx, crownY],
@@ -145,15 +172,7 @@
       }
     });
 
-    /* ground: a soft band and a few blades, so the trunk has something to
-       stand on */
-    B.haze(S, S.cx, S.H * 1.01, S.W * 0.30, S.cols[2], 0.20);
-    for (var g = 0; g < 7; g++) {
-      var gx = S.cx + (g - 3) * S.W * 0.055;
-      B.ink(S, gx, S.H, gx + (g - 3) * S.W * 0.012, S.H - S.H * (0.02 + rnd(S.seed, g, 71) * 0.03),
-        Math.max(0.4, S.lw * 0.3), tone(S, 0.35, g), 0.35);
     }
-  }
 
   /* =======================================================================
      GROVE — bamboo culms in front of a pale moon, with mist bands. Reads as a
@@ -304,6 +323,166 @@
     /* a low arc of ticks under the fountain, like a plinth */
     B.tickRing(S, S.cx, baseY + S.H * 0.02, S.W * 0.30, 46, S.W * 0.012,
       Math.max(0.35, S.lw * 0.2), accent(S, 0.3), 0.20, Math.PI * 0.12);
+  }
+
+  /* =======================================================================
+     GINKGO FAN — one leaf spray: a short stem splitting into a fan of ribs
+     that carry a scalloped blade. A single hero shape, drawn gold on stone.
+     ======================================================================= */
+  function ginkgo(S) {
+    var c = S.c;
+    c.lineCap = "round"; c.lineJoin = "round";
+
+    var topY = S.H * (0.24 + (1 - S.reachF) * 0.07);
+    var baseY = S.H * 0.830;
+    var fanR = Math.min(S.W * 0.40, S.H * 0.46) * (0.82 + S.scale * 0.24);
+    var fanCY = topY + fanR * 0.62;
+
+    backdrop(S, fanR * 1.24, mixCol(S.cols[1], S.cols[0], 0.4), 0.11);
+    halo(S, fanR * 1.06, 0.26);
+    B.tickRing(S, S.cx, fanCY, fanR * 1.10, 72, fanR * 0.028, Math.max(0.4, S.lw * 0.24),
+      accent(S, 0.2), 0.24);
+
+    /* the blade: a wide arc from edge to edge, with a notch at the middle
+       like a real ginkgo leaf */
+    var half = 0.92 + S.density * 0.42;
+    var notch = fanR * (0.12 + S.density * 0.16);
+    var notchA = -HALF;
+    c.beginPath();
+    c.moveTo(S.cx, fanCY);
+    /* up the left side, across the scalloped rim, down the right */
+    for (var a = -HALF - half; a <= HALF + half; a += 0.02) {
+      var rr = fanR * (1 - 0.10 * Math.abs(a + HALF) / (half + 0.01));
+      if (Math.abs(a + HALF) < 0.16) rr -= notch * (1 - Math.abs(a + HALF) / 0.16);
+      var px = S.cx + Math.cos(a) * rr;
+      var py = fanCY + Math.sin(a) * rr;
+      if (a === -HALF - half) c.moveTo(px, py); else c.lineTo(px, py);
+    }
+    c.closePath();
+    /* The blade is a flat printed mass, held back just enough that the ribs
+       and veins read on top of it. */
+    c.fillStyle = rgba(tone(S, 0.45, 1), 0.34);
+    c.fill();
+    c.fillStyle = rgba(lighten(tone(S, 0.45, 1), 0.22), 0.22);
+    c.fill();
+    c.strokeStyle = rgba(tone(S, 0.85, 1), 0.78);
+    c.lineWidth = Math.max(0.9, S.lw * 0.5);
+    c.stroke();
+
+    /* ribs, radiating from the stem joint to the rim */
+    var ribs = 9 + Math.round(S.density * 12);
+    for (var i = 0; i < ribs && !over(S); i++) {
+      var t = ribs === 1 ? 0.5 : i / (ribs - 1);
+      var ra = -HALF - half + t * (half * 2);
+      var rEnd = fanR * (1 - 0.10 * Math.abs(ra + HALF) / (half + 0.01));
+      if (Math.abs(ra + HALF) < 0.16) rEnd -= notch * (1 - Math.abs(ra + HALF) / 0.16);
+      var sx = S.cx + Math.cos(ra) * notch * 0.9;
+      var sy = fanCY + Math.sin(ra) * notch * 0.9;
+      B.ink(S, sx, sy, S.cx + Math.cos(ra) * rEnd * 0.98,
+        fanCY + Math.sin(ra) * rEnd * 0.98,
+        Math.max(0.35, S.lw * 0.26), tone(S, 0.92, i), 0.55);
+      /* fine cross veins: three per rib, fading outward */
+      if (S.density > 0.35) {
+        for (var v = 1; v <= 3; v++) {
+          var fv = 0.35 + v * 0.19;
+          var ba = ra + (v % 2 ? 0.16 : -0.16);
+          B.ink(S, S.cx + Math.cos(ra) * rEnd * (fv - 0.10),
+            fanCY + Math.sin(ra) * rEnd * (fv - 0.10),
+            S.cx + Math.cos(ba) * rEnd * fv,
+            fanCY + Math.sin(ba) * rEnd * fv,
+            Math.max(0.3, S.lw * 0.14), accent(S, 0.35), 0.26);
+        }
+      }
+    }
+
+    /* stem: from the joint down to the foot, with two little side leaves */
+    var joint = [S.cx, fanCY + notch * 0.4];
+    var sp = B.bendTo(joint[0], joint[1], S.cx + S.W * 0.012, baseY,
+      HALF, HALF - 0.10, 0.44);
+    B.ribbon(S, B.spine(sp[0], sp[1], sp[2], sp[3], 14, S.W * 0.004 * S.curl, S.seed, 7),
+      S.lw * 2.4, S.lw * 1.7, tone(S, 0.10, 0), tone(S, 0.1, 0), 0.98, 0.8);
+    for (var lf = 0; lf < 2 && !over(S); lf++) {
+      var ly = lerp(joint[1] + fanR * 0.30, baseY - S.H * 0.03, lf / 1.3);
+      var sd = lf % 2 ? 1 : -1;
+      B.leaf(S, S.cx + S.W * 0.006, ly, sd > 0 ? 0.35 : Math.PI - 0.35,
+        fanR * 0.24, fanR * 0.11, tone(S, 0.30, lf), tone(S, 0.5, lf), 0.92, sd * 0.3);
+    }
+
+    /* a few drifting leaves beside the blade. They stay close to the fan so the
+       plate keeps a tight outline instead of trailing off the frame */
+    if (S.p.tips !== "none") {
+      for (var d = 0; d < 3 && !over(S); d++) {
+        var da = HALF + (d - 1) * 0.72 + (rnd(S.seed, d, 301) - 0.5) * 0.4;
+        var dr = fanR * (0.72 + rnd(S.seed, d, 302) * 0.22);
+        B.leaf(S, S.cx + Math.cos(da) * dr, fanCY + Math.sin(da) * dr * 0.82,
+          da + 1.2, fanR * 0.17, fanR * 0.080,
+          accent(S, 0.35), accent(S, 0.55), 0.55, 0.4);
+      }
+    }
+  }
+
+  /* =======================================================================
+     WILLOW CURTAIN — the fountain arching over, then falling: long strands
+     hang from a bough and end in leaf work. Reads as a weeping tree.
+     ======================================================================= */
+  function willow(S) {
+    var c = S.c;
+    c.lineCap = "round"; c.lineJoin = "round";
+
+    var boughY = S.H * (0.12 + (1 - S.reachF) * 0.07);
+    var spread = S.W * (0.30 + S.scale * 0.09);
+    var fall = S.H * (0.54 + S.reachF * 0.24);
+
+    /* a pale moon so the curtain of leaves has something to cross */
+    var moonR = Math.min(S.W, S.H) * (0.17 + S.density * 0.10);
+    B.haze(S, S.cx, S.H * 0.34, moonR * 1.6, mixCol(S.cols[3], S.cols[1], 0.5), 0.10);
+    c.beginPath(); c.arc(S.cx, S.H * 0.34, moonR, 0, TAU);
+    c.fillStyle = rgba(accent(S, 0.55), 0.10); c.fill();
+    B.ring(S, S.cx, S.H * 0.34, moonR, Math.max(0.5, S.lw * 0.34), accent(S, 0.3), 0.24);
+
+    /* the bough: one low arch from edge to edge */
+    var bp = [];
+    for (var i = 0; i <= 16; i++) {
+      var f = i / 16;
+      bp.push([lerp(S.cx - spread * 1.15, S.cx + spread * 1.15, f),
+        boughY + Math.sin(f * Math.PI) * -S.H * 0.055]);
+    }
+    B.ribbon(S, bp, S.lw * 2.6, S.lw * 1.5, tone(S, 0.08, 0), tone(S, 0.18, 0), 0.96, 0.8);
+    for (var q = 1; q < bp.length - 1; q += 3) {
+      B.ink(S, bp[q][0], bp[q][1], bp[q][0] + S.W * 0.010, bp[q][1] + S.H * 0.014,
+        Math.max(0.4, S.lw * 0.22), accent(S, 0.3), 0.28);
+    }
+
+    /* strands: from points along the bough, arching out then falling */
+    var strands = 11 + Math.round(S.density * 18);
+    for (var s = 0; s < strands && !over(S); s++) {
+      var t = (s + 0.5) / strands;
+      var x0 = lerp(S.cx - spread * 1.10, S.cx + spread * 1.10, t);
+      var y0 = boughY + Math.sin(t * Math.PI) * -S.H * 0.055;
+      var out = (t - 0.5) * 2;
+      var len = fall * (0.55 + rnd(S.seed, s, 311) * 0.5) * (1 - Math.abs(out) * 0.22);
+      var drift = out * S.W * (0.05 + S.curl * 0.10);
+      var sway = (rnd(S.seed, s, 312) - 0.5) * S.W * 0.035 * (0.4 + S.curl);
+
+      var p = B.bendTo(x0, y0, x0 + drift + sway, y0 + len,
+        HALF * 0.55, HALF + sway * 0.004, 0.46);
+      var pts = B.spine(p[0], p[1], p[2], p[3], 18, S.W * 0.005 * S.curl, S.seed, s + 5);
+      var col = tone(S, clamp(0.12 + rnd(S.seed, s, 313) * 0.72, 0, 1), s);
+      B.ribbon(S, pts, S.lw * lerp(0.9, 0.5, S.taper), S.lw * 0.24, col, lighten(col, 0.2), 0.92, 0.7);
+
+      /* narrow willow leaves along the falling part, alternating sides */
+      var per = 3 + Math.round(S.density * 5);
+      for (var l = 0; l < per && !over(S); l++) {
+        var lt = 0.30 + l / per * 0.70;
+        var idx = Math.min(pts.length - 1, Math.round(lt * (pts.length - 1)));
+        var px = pts[idx][0], py = pts[idx][1];
+        var side = l % 2 ? 1 : -1;
+        var ll = S.W * (0.018 + S.tipSize * 0.016) * (0.7 + rnd(S.seed, s * 9 + l, 314) * 0.6);
+        B.leaf(S, px, py, side > 0 ? 0.34 : Math.PI - 0.34,
+          ll, ll * 0.30, col, lighten(col, 0.22), 0.85, side * 0.45);
+      }
+      B.tipAt(S, pts[pts.length - 1][0], pts[pts.length - 1][1], HALF, 0.8);
+    }
   }
 
   /* =======================================================================
@@ -859,6 +1038,7 @@
   window.ThicketForms = {
     tree: tree, bamboo: grove, reed: fountain,
     mycelium: lace, fern: fronds, coral: mandala, bramble: wreath,
-    mushroom: mushroom, sporeprint: sporeprint, bloom: bloom
+    mushroom: mushroom, sporeprint: sporeprint, bloom: bloom,
+    ginkgo: ginkgo, willow: willow
   };
 })();

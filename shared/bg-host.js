@@ -68,26 +68,26 @@
 
   /* Display names for the styles whose plain key reads badly ("starquilt"). */
   var STYLE_LABELS = {
-    starquilt: "Star quilt",
-    suminagashi: "Suminagashi",
-    herringbone: "Herringbone",
-    cyanotype: "Cyanotype",
-    guilloche: "Guilloche",
-    filament: "Marbled filament",
-    moire: "Moiré",
-    jacquard: "Jacquard",
-    shibori: "Shibori",
-    dots: "Dot screen",
-    quasicrystal: "Quasicrystal",
-    hyperbolic: "Hyperbolic tiling",
-    cymatic: "Cymatic plate",
-    kaleido: "Kaleidoscope fold",
     rosewindow: "Rose window",
     peacock: "Peacock plume",
+    cosmati: "Cosmati floor",
+    starquilt: "Star quilt",
+    quasicrystal: "Quasicrystal",
+    hyperbolic: "Hyperbolic tiling",
+    kaleido: "Kaleidoscope fold",
+    cymatic: "Cymatic plate",
+    guilloche: "Guilloche engraving",
+    suminagashi: "Suminagashi",
     harmonograph: "Harmonograph rosette",
-    cosmati: "Cosmati floor"
+    jacquard: "Jacquard",
+    kilim: "Kilim",
+    ikat: "Ikat",
+    shibori: "Shibori",
+    cyanotype: "Cyanotype",
+    dots: "Dot screen",
+    grid: "Grid",
+    glow: "Radial glow"
   };
-
   function summary() {
     var r = recipe();
     if (!r) return "";

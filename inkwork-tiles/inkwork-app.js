@@ -350,16 +350,22 @@
     return pick(words) + "-" + Math.floor(Math.random() * 9999);
   }
 
-  /* Keeps your style, size, background and transparency. */
+  /* Every style is fair game. Size, background and transparency stay. */
   function randomizeAll() {
+    /* one entry per Style option, in the order they are listed */
+    var style = pick(Array.from($("patternStyle").options).map(function (o) { return o.value; }));
+    $("patternStyle").value = style;
     $("seed").value = randomSeed();
-    (STYLE_RANDOM[$("patternStyle").value] || []).forEach(randomizeControl);
+    (STYLE_RANDOM[style] || []).forEach(randomizeControl);
+    updateVisibility();
     $("rotation").value = String(pick([0, 0, 15, 30, 45, 60, 90]));
     $("tileSize").value = String(70 + Math.floor(Math.random() * 20) * 10);
     $("lineWeight").value = String(3 + Math.floor(Math.random() * 9));
     var c1 = hslHex(Math.random() * 360, 55 + Math.random() * 35, 40 + Math.random() * 20);
     setColor("color1", c1);
-    $("colorScheme").value = pick(BUILD_SCHEMES);
+    /* Any scheme, custom included. The built ones are rolled from the fresh
+       Colour 1; the fixed ones carry their own colours and background. */
+    $("colorScheme").value = pick(Array.from($("colorScheme").options).map(function (o) { return o.value; }));
     applyScheme($("colorScheme").value);
     syncAllBadges();
     updateHexRows();

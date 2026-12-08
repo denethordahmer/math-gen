@@ -3,9 +3,17 @@
 One of the five tools in the Math Gen toolbox. Its files live in
 `background-lab/`; the drawing code is shared, in `shared/backdrop-engine.js`.
 
-Thirty full-frame backgrounds: woven cloth, marbled ink, engraved grounds and
-eight symmetric studies. It also supplies backgrounds to Flow Field, Inkwork
-Tiles and Thicket. Open the toolbox hub and tap its card, or open
+Nineteen full-frame backgrounds, chosen for colour and presence: four radial
+mandalas (Rose window, Peacock plume, Cosmati floor, Star quilt), seven optical
+studies (Quasicrystal, Hyperbolic tiling, Kaleidoscope fold, Cymatic plate,
+Guilloche engraving, Suminagashi, Harmonograph rosette) and eight colour and
+cloth styles (Jacquard, Kilim, Ikat, Shibori, Cyanotype, Dot screen, Grid,
+Radial glow). It also supplies backgrounds to Flow Field, Inkwork Tiles and
+Thicket.
+
+The palette list is all vivid sets (Spectrum, Electric, Neon, Sunset and so on).
+Colours pass through untouched at the default contrast; the Contrast slider at
+60 is neutral, lower fades them and higher pushes them further. Open the toolbox hub and tap its card, or open
 `background-lab/index.html` directly.
 
 ## Files

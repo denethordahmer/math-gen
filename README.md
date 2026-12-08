@@ -13,7 +13,7 @@ the documentation live at the top level, so the toolbox behaves as one app with 
 | Flow Field | `flow-field/` | 8 | Particle trails through a noise field. |
 | Inkwork Tiles | `inkwork-tiles/` | 11 | Repeating printed patterns, knots and mosaics. |
 | Thicket | `thicket/` | 10 | Botanical plates grown from a seed. |
-| Backdrop | `background-lab/` | 30 | Woven cloth, marbled ink, engraved grounds, and eight symmetric studies. Also supplies backgrounds to the three tools above. |
+| Backdrop | `background-lab/` | 19 | Vivid radial mandalas, optical studies, and rich colour and cloth. Also supplies backgrounds to Flow Field, Inkwork Tiles and Thicket. |
 | Mandala | `mandala/` | 6 | Symmetric fractal and drawn rosettes, built for one-tap randomising. |
 
 ## Backgrounds
@@ -52,7 +52,9 @@ math-gen/
   docs/               one page per tool, for the technical detail
   shared/             the background engine, the host helper and the app kit
   fonts/              hub wordmark and body fonts
-  icon-192.png        hub icon
+  icon-192.png        hub icon, small
+  icon-512.png        hub icon, large
+  maskable-512.png    hub icon, cropped to a circle by phones
   .github/            the one upload workflow
   flow-field/  inkwork-tiles/  thicket/  background-lab/  mandala/   one folder per tool
 ```

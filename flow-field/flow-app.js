@@ -336,7 +336,7 @@
 
   /* -----------------------------------------------------------------------
      RANDOMIZE
-     Keeps style options that belong to the chosen engine only.
+     Randomise picks a style too, then rolls every setting that style uses.
   ----------------------------------------------------------------------- */
   var ENGINE_RANDOM = {
     flow:    ["steps", "stepSize", "curl", "particles"],
@@ -371,9 +371,12 @@
     return pick(SEED_WORDS) + "-" + (100 + Math.floor(Math.random() * 900));
   }
 
-  /* Keeps engine, colour direction, mirror, background, size and file type. */
+  /* Every style in the Style list is fair game. Colour direction, background,
+     size and file type are still random draws, never kept. */
   function randomizeAll() {
-    var engine = v("engine");
+    /* one entry per Style option, in the order they are listed */
+    var engine = pick(Array.from($("engine").options).map(function (o) { return o.value; }));
+    $("engine").value = engine;
     $("seed").value = randomSeed();
     var keys = ENGINE_RANDOM[engine] || [];
     keys.forEach(function (id) {
@@ -399,6 +402,7 @@
       setColor("color4", hslHex(Math.random() * 360, 55, 52));
     }
     setTransparent(false);
+    updateVisibility();
     syncAllBadges();
     schedule();
     toast("New picture");

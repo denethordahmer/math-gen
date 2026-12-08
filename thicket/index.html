@@ -38,6 +38,8 @@
                 <option value="tree" selected>Tree of life</option>
                 <option value="bamboo">Grove</option>
                 <option value="bloom">Bloom</option>
+                <option value="willow">Willow curtain</option>
+                <option value="ginkgo">Ginkgo fan</option>
               </optgroup>
               <optgroup label="Fungi">
                 <option value="mushroom">Mushroom stand</option>
@@ -134,6 +136,17 @@
         <div class="settingRow" data-key="tipSize">
           <div class="settingRowInner"><span class="settingName">Tip size</span><span class="settingVal" id="tipSizeVal">50</span></div>
           <div class="settingControl"><input type="range" id="tipSize" min="10" max="100" step="5" value="50" class="bigSlider"></div>
+        </div>
+
+        <div class="settingRow" data-key="frame">
+          <div class="settingRowInner"><span class="settingName">Frame</span><span class="settingVal" id="frameVal">Medallion</span></div>
+          <div class="settingControl">
+            <select id="frame" class="bigSelect">
+              <option value="medallion" selected>Medallion (in a circle)</option>
+              <option value="full">Full bleed (to the edges)</option>
+            </select>
+            <p class="settingHint">Medallion holds the whole drawing inside an engraved circle. Full bleed lets roots and fronds run off the plate.</p>
+          </div>
         </div>
 
         <div class="settingRow" data-key="colourStyle">

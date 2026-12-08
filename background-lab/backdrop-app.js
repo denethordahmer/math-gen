@@ -112,12 +112,11 @@
   var optCache = {};
 
   var PALETTE_NAMES = {
-    ink: "Ink", forest: "Forest", linen: "Linen", indigo: "Indigo",
-    clay: "Clay", slate: "Slate", sage: "Sage", plum: "Plum",
-    wheat: "Wheat", rust: "Rust", ice: "Ice", paper: "Paper",
-    carbon: "Carbon", blush: "Blush"
+    spectrum: "Spectrum", electric: "Electric", tropical: "Tropical",
+    neon: "Neon", sunset: "Sunset", candy: "Candy", royal: "Royal",
+    ember: "Ember", jade: "Jade", lagoon: "Lagoon",
+    firework: "Firework", aurora: "Aurora"
   };
-
   var SIZE_NAMES = {
     square: "Square", portrait: "Portrait", a17: "Samsung A17",
     landscape: "Landscape", large: "Large", print: "Print", phone: "My phone"
@@ -453,7 +452,10 @@
     try { r = JSON.parse(raw); } catch (e) { return; }
     if (!r || typeof r !== "object") return;
 
-    if (r.style && window.Backdrop.styles[r.style]) $("style").value = r.style;
+    /* a recipe saved before a style was removed falls back to the first one
+       offered here, so the sheet never shows a style that cannot draw */
+    var style = r.style && window.Backdrop.styles[r.style] ? r.style : "rosewindow";
+    if (window.Backdrop.styles[style]) $("style").value = style;
     ["seed", "palette", "scale", "rotation", "colors", "contrast",
      "grain", "vignette"].forEach(function (k) {
       if (r[k] === undefined || r[k] === null) return;

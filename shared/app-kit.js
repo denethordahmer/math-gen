@@ -171,6 +171,18 @@
       out.toBlob(function (blob) {
         idle();
         if (!blob) { toast("Could not make the image. Try a smaller size."); return; }
+        /* inside the Android app there is no download folder to write to, so
+           hand the bytes to the native gallery saver instead */
+        var bridge = root.Android;
+        if (bridge && typeof bridge.saveImage === "function") {
+          var reader = new FileReader();
+          reader.onload = function () {
+            var result = bridge.saveImage(String(reader.result), opts.filename + ext);
+            toast(result.indexOf("saved") === 0 ? "Saved to Pictures/MathArt" : "Could not save the image.");
+          };
+          reader.readAsDataURL(blob);
+          return;
+        }
         var url = URL.createObjectURL(blob);
         var a = document.createElement("a");
         a.href = url;

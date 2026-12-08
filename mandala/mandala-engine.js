@@ -133,9 +133,19 @@
     var a = Math.atan2(y, x);
     var r = Math.sqrt(x * x + y * y);
     var seg = Math.PI * 2 / n;
+    /* Local angle inside the wedge. */
     var k = Math.floor((a + Math.PI) / seg);
     var t = (a + Math.PI) - k * seg;
-    if (mirror && (k & 1)) t = seg - t;
+    /* Fold into the HALF wedge, [0, seg/2]. A point and its mirror image
+       across the wedge axis land on the same folded coordinate, so any field
+       computed from the folded point is repeated with true mirror symmetry.
+       Mirroring whole wedges instead (seg - t on alternate wedges) only gives
+       a two-wedge rotation symmetry, which is what left seams and phase
+       breaks through the middle of the picture. */
+    if (mirror) {
+      var half = seg * 0.5;
+      if (t > half) t = seg - t;
+    }
     out[0] = Math.cos(t) * r;
     out[1] = Math.sin(t) * r;
     out[2] = seg;
@@ -150,9 +160,13 @@
      export size. */
   function renderField(W, H, sampler) {
     var buf = new Float32Array(W * H);
+    /* Sample at pixel centres, not pixel corners. x - W / 2 puts the centre
+       of an even-width frame half a pixel left of the origin, so a pixel and
+       its mirror partner read slightly different points and the join down
+       the middle shows as a one-pixel step. */
     for (var y = 0, i = 0; y < H; y++) {
-      var py = y - H / 2;
-      for (var x = 0; x < W; x++, i++) buf[i] = sampler(x - W / 2, py);
+      var py = (y + 0.5) - H / 2;
+      for (var x = 0; x < W; x++, i++) buf[i] = sampler((x + 0.5) - W / 2, py);
     }
     return buf;
   }
@@ -236,6 +250,32 @@
     var top = 0;
     for (i = 0; i < 64; i++) if (hist[i] > top) top = hist[i];
     return top / count;
+  }
+
+  /* Is the finished frame essentially one colour? Samples the pixels already on
+     the canvas on a coarse grid and measures the largest group of near-equal
+     colours. Used to reject flat random draws. */
+  function frameFlat(ctx, W, H) {
+    var img;
+    try {
+      img = ctx.getImageData(0, 0, W, H);
+    } catch (e) {
+      return false;            /* tainted canvas: cannot judge, so allow it */
+    }
+    var d = img.data, groups = {}, top = 0, total = 0;
+    var stepX = Math.max(1, Math.floor(W / 96));
+    var stepY = Math.max(1, Math.floor(H / 96));
+    for (var y = 0; y < H; y += stepY) {
+      for (var x = 0; x < W; x += stepX) {
+        var i = (y * W + x) * 4;
+        /* 5 bits per channel: coarse enough to group near-equal shades */
+        var key = ((d[i] >> 3) << 10) | ((d[i + 1] >> 3) << 5) | (d[i + 2] >> 3);
+        groups[key] = (groups[key] || 0) + 1;
+        total++;
+      }
+    }
+    for (var k in groups) if (groups[k] > top) top = groups[k];
+    return total > 0 && top / total > 0.88;
   }
 
   function paintField(ctx, W, H, buf, o) {
@@ -391,10 +431,26 @@
        times rather than shipping that: random draws used to hit it about one
        time in twelve. */
     var tries = 0;
-    while (tries < 3 && (flatShare(fld) || dominantShare(fld) > 0.5)) {
+    while (tries < 6 && (flatShare(fld) || dominantShare(fld) > 0.5)) {
       tries++;
-      scale *= 1.35;
+      /* Zoom out and re-frame. Shrinking the scale alone kept re-reading the
+         same empty part of the set, which is how flat frames got through; the
+         anchor has to move as well. */
+      scale *= 1.18;
+      ax = mix(-1.35, -0.20, R.rnd());
+      ay = mix(-0.75, 0.75, R.rnd2());
       fld = fieldAt(scale);
+    }
+    /* Last resort: if the frame is still one colour, fall back to the
+       documented escape-time colouring, which always has structure. */
+    if (flatShare(fld) || dominantShare(fld) > 0.5) {
+      fld = renderField(W, H, function (px, py) {
+        var rx = px / scale, ry = py / scale;
+        var rx2 = rx * ca - ry * sa, ry2 = rx * sa + ry * ca;
+        foldX(rx2, ry2, foldN, mirror, f);
+        return escape(f[0] + ax, f[1] + ay, detail, 64);
+      });
+      colouring = 0;
     }
 
     paintField(ctx, W, H, fld, {
@@ -667,18 +723,31 @@
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
+    /* Every curve's shape is decided once, before any wedge is drawn. Rolling
+       the dice inside the wedge loop made each wedge a different curve, so the
+       picture had no real repeat. */
+    var curveH = [], curveRot = [], curveA = [], curveB = [], curveCol = [];
+    for (var ci = 0; ci < curves; ci++) {
+      var fqi = ci / curves;
+      curveA[ci] = Rmax * (0.10 + inner * 0.26) * (0.55 + fqi * 0.9);
+      curveB[ci] = Rmax * (0.50 + fqi * 0.42);
+      curveH[ci] = Math.round(3 + fqi * 11 + Math.floor(R.rnd() * 4));
+      curveRot[ci] = R.phase + fqi * Math.PI * 2;
+      var lc = [0, 0, 0];
+      lutAt(lut, fqi * bands * 0.28 + R.phase, lc);
+      curveCol[ci] = lc;
+    }
+
     for (var k = 0; k < foldN; k++) {
       ctx.save();
       ctx.rotate(k * seg);
-      if (k & 1) ctx.scale(1, -1);
       for (var c = 0; c < curves; c++) {
         var fq = c / curves;
-        var a = Rmax * (0.10 + inner * 0.26) * (0.55 + fq * 0.9);
-        var b = Rmax * (0.50 + fq * 0.42);
-        var h = Math.round(3 + fq * 11 + Math.floor(R.rnd() * 4));
-        var rot = R.phase + fq * Math.PI * 2;
+        var a = curveA[c], b = curveB[c];
+        var h = curveH[c];
+        var rot = curveRot[c];
         var steps = 420;
-        lutAt(lut, fq * bands * 0.28 + R.phase, col);
+        col = curveCol[c];
         ctx.strokeStyle = css(col, 0.16 + 0.22 * (1 - fq) + weight * 0.18);
         ctx.lineWidth = Math.max(0.5, Math.min(W, H) * 0.0010 * (1 + weight * 2.4));
 
@@ -857,9 +926,45 @@
        settings hit it. The per-style draw handles most of that; this is the
        last guard, for recipes saved before the fix. */
     var entry = STYLES[R0.style] || STYLES.kaleido;
+
+    /* A frame that is mostly one flat colour reads as a failure, and random
+       settings hit it, Kaleido most of all. The per-style guards catch most of
+       that, but a finished frame is the only thing that can be checked for
+       certain, so check it and redraw with a different seed rather than
+       shipping a single-colour screen. Only worth the extra pass when the
+       first look says it is flat. */
     ctx.save();
     entry.fn(ctx, W, H, resolved);
     ctx.restore();
+
+    var attempt = 0;
+    while (attempt < 4 && frameFlat(ctx, W, H)) {
+      attempt++;
+      /* Re-roll the seed. Everything that follows from it — the anchor, the
+         phase, the Julia constants — moves too, so this is a genuine second
+         try rather than the same picture zoomed. */
+      var seed2 = seed + "#retry" + attempt;
+      var r2 = rng(hash(seed2));
+      var r3 = rng(hash(seed2 + "#2"));
+      var r4 = rng(hash(seed2 + "#3"));
+      ctx.clearRect(0, 0, W, H);
+      entry.fn(ctx, W, H, {
+        rnd: r2, rnd2: r3, rnd3: r4,
+        seed: seed2,
+        palName: palName,
+        contrast: contrast,
+        drift: r2(),
+        angle: (num(R0.rotation, 0) + r3() * 360) * Math.PI / 180,
+        phase: r4() * Math.PI * 2,
+        inside: 0.06 + r2() * 0.22,
+        trapK: r3(),
+        anchor: r2(),
+        anchor2: r3(),
+        bg: bg,
+        cols: stops,
+        opts: R0.opts || {}
+      });
+    }
 
     ctx.save();
     addGrain(ctx, W, H, num(R0.grain, 0));

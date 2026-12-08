@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08090a">
+<title>Cell Loom</title>
+<link rel="stylesheet" href="cell-loom.css">
+</head>
+<body>
+<div class="appWrap">
+
+  <canvas id="mainCanvas"></canvas>
+
+  <div class="topBar">
+    <a class="homeBtn" href="../index.html" aria-label="Back to Math Gen" title="Back to Math Gen">&#8249;</a>
+    <span class="topTitle">cell-loom</span>
+    <button id="btnRandomize" class="iconBtn" title="Randomise everything">⟳</button>
+    <button id="btnExport" class="iconBtn" title="Save image">↓</button>
+  </div>
+
+  <div class="sheet" id="sheet">
+    <div class="sheetHandle" id="sheetHandle">
+      <div class="sheetPill"></div>
+      <span class="sheetLabel" id="sheetLabel">Triangle grid</span>
+      <button id="btnGenerate" class="generateBtn">Keep</button>
+    </div>
+    <div class="settingsList" id="settingsList">
+
+      <!-- STYLE -->
+      <div class="settingsGroup">
+        <div class="groupLabel">Style</div>
+
+        <div class="settingRow" data-key="shape">
+          <div class="settingRowInner"><span class="settingName">Cell shape</span><span class="settingVal" id="shapeVal">Triangle</span></div>
+          <div class="settingControl">
+            <select id="shape" class="bigSelect">
+              <optgroup label="Tilings">
+                <option value="triangle" selected>Triangle</option>
+                <option value="hexagon">Hexagon</option>
+                <option value="rhombus">Rhombus</option>
+                <option value="pentagon">Pentagon</option>
+              </optgroup>
+              <optgroup label="Cuts">
+                <option value="kite">Kite</option>
+                <option value="trapezoid">Trapezoid</option>
+                <option value="irregular">Irregular splits</option>
+                <option value="mixed">Mixed shapes</option>
+              </optgroup>
+            </select>
+          </div>
+        </div>
+
+        <div class="settingRow" data-key="division">
+          <div class="settingRowInner"><span class="settingName">Division</span><span class="settingVal" id="divisionVal">Even grid</span></div>
+          <div class="settingControl">
+            <select id="division" class="bigSelect">
+              <option value="grid" selected>Even grid</option>
+              <option value="recursive">Recursive holes</option>
+              <option value="fracture">Random fracture</option>
+              <option value="radial">Radial growth</option>
+              <option value="spiral">Spiral</option>
+              <option value="brick">Offset brick rows</option>
+              <option value="rings">Concentric rings</option>
+              <option value="zoom">Cropped zoom</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="settingRow" data-key="fill">
+          <div class="settingRowInner"><span class="settingName">Cell fill</span><span class="settingVal" id="fillVal">Sub-tessellation</span></div>
+          <div class="settingControl">
+            <select id="fill" class="bigSelect">
+              <option value="subtess" selected>Sub-tessellation</option>
+              <option value="nested">Nested shapes</option>
+              <option value="rings">Rings</option>
+              <option value="dots">Dots</option>
+              <option value="hatch">Hatching</option>
+              <option value="cross">Crosshatch</option>
+              <option value="chevron">Chevrons</option>
+              <option value="burst">Starbursts</option>
+              <option value="empty">Empty black</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="settingRow" data-key="seed">
+          <div class="settingRowInner"><span class="settingName">Seed</span><span class="settingVal" id="seedVal">—</span></div>
+          <div class="settingControl inline">
+            <input type="text" id="seed" class="bigInput" placeholder="any words" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <button id="btnNewSeed" class="miniBtn" type="button">New</button>
+          </div>
+        </div>
+
+        <div class="settingRow" data-key="shuffle">
+          <div class="settingRowInner"><span class="settingName">Shuffle style</span><span class="settingVal">random style, same seed</span></div>
+          <div class="settingControl">
+            <button id="btnShuffleStyle" class="wideBtn" type="button">Shuffle</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SCALE -->
+      <div class="settingsGroup">
+        <div class="groupLabel">Scale</div>
+
+        <div class="settingRow" data-key="across">
+          <div class="settingRowInner"><span class="settingName">Cells across</span><span class="settingVal" id="acrossVal">16</span></div>
+          <div class="settingControl">
+            <input type="range" id="across" class="bigSlider" min="6" max="60" step="1" value="16">
+          </div>
+        </div>
+
+        <div class="settingRow" data-key="depth">
+          <div class="settingRowInner"><span class="settingName">Recursion depth</span><span class="settingVal" id="depthVal">2</span></div>
+          <div class="settingControl">
+            <input type="range" id="depth" class="bigSlider" min="0" max="4" step="1" value="2">
+          </div>
+        </div>
+
+        <div class="settingRow" data-key="detail">
+          <div class="settingRowInner"><span class="settingName">Motif detail</span><span class="settingVal" id="detailVal">18</span></div>
+          <div class="settingControl">
+            <input type="range" id="detail" class="bigSlider" min="6" max="40" step="1" value="18">
+          </div>
+        </div>
+      </div>
+
+      <!-- SYMMETRY -->
+      <div class="settingsGroup">
+        <div class="groupLabel">Symmetry</div>
+
+        <div class="settingRow" data-key="sym">
+          <div class="settingRowInner"><span class="settingName">Symmetry</span><span class="settingVal" id="symVal">None</span></div>
+          <div class="settingControl">
+            <select id="sym" class="bigSelect">
+              <option value="none" selected>None</option>
+              <option value="mirror">Mirror</option>
+              <option value="rotate">Rotational</option>
+              <option value="fold">Fold</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="settingRow" data-key="fold">
+          <div class="settingRowInner"><span class="settingName">Fold count</span><span class="settingVal" id="foldVal">6</span></div>
+          <div class="settingControl">
+            <input type="range" id="fold" class="bigSlider" min="2" max="12" step="1" value="6">
+          </div>
+        </div>
+      </div>
+
+      <!-- COLOUR -->
+      <div class="settingsGroup">
+        <div class="groupLabel">Colour</div>
+
+        <div class="settingRow" data-key="palette">
+          <div class="settingRowInner"><span class="settingName">Palette</span><span class="settingVal" id="paletteVal">primary</span></div>
+          <div class="settingControl">
+            <input type="hidden" id="palette" value="primary">
+            <div class="swatchGrid" id="swatchGrid"></div>
+          </div>
+        </div>
+
+        <div class="settingRow" data-key="colours">
+          <div class="settingRowInner"><span class="settingName">Hues</span><span class="settingVal" id="coloursVal">3</span></div>
+          <div class="settingControl">
+            <input type="range" id="colours" class="bigSlider" min="2" max="6" step="1" value="3">
+          </div>
+        </div>
+
+        <div class="settingRow" data-key="banding">
+          <div class="settingRowInner"><span class="settingName">Band by</span><span class="settingVal" id="bandingVal">Row</span></div>
+          <div class="settingControl">
+            <select id="banding" class="bigSelect">
+              <option value="row" selected>Row</option>
+              <option value="distance">Distance</option>
+              <option value="walk">Random walk</option>
+              <option value="noise">Noise</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="settingRow" data-key="saturation">
+          <div class="settingRowInner"><span class="settingName">Saturation</span><span class="settingVal" id="saturationVal">88</span></div>
+          <div class="settingControl">
+            <input type="range" id="saturation" class="bigSlider" min="40" max="100" step="2" value="88">
+          </div>
+        </div>
+      </div>
+
+      <!-- VOIDS -->
+      <div class="settingsGroup">
+        <div class="groupLabel">Voids and lines</div>
+
+        <div class="settingRow" data-key="voids">
+          <div class="settingRowInner"><span class="settingName">Black voids</span><span class="settingVal" id="voidsVal">Black joins</span></div>
+          <div class="settingControl">
+            <select id="voids" class="bigSelect">
+              <option value="joins" selected>Black joins</option>
+              <option value="random">Random black cells</option>
+              <option value="holes">Holes in large cells</option>
+              <option value="none">None</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="settingRow" data-key="gap">
+          <div class="settingRowInner"><span class="settingName">Join width</span><span class="settingVal" id="gapVal">45</span></div>
+          <div class="settingControl">
+            <input type="range" id="gap" class="bigSlider" min="0" max="100" step="1" value="45">
+          </div>
+        </div>
+
+        <div class="settingRow" data-key="line">
+          <div class="settingRowInner"><span class="settingName">Hairline weight</span><span class="settingVal" id="lineVal">45</span></div>
+          <div class="settingControl">
+            <input type="range" id="line" class="bigSlider" min="0" max="100" step="1" value="45">
+          </div>
+        </div>
+
+        <div class="settingRow" data-key="ground">
+          <div class="settingRowInner"><span class="settingName">Ground</span><span class="settingVal" id="groundVal">Pure black</span></div>
+          <div class="settingControl">
+            <select id="ground" class="bigSelect">
+              <option value="pure" selected>Pure black</option>
+              <option value="gradient">Tinted gradient</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- OUTPUT -->
+      <div class="settingsGroup">
+        <div class="groupLabel">Output</div>
+
+        <div class="settingRow" data-key="size">
+          <div class="settingRowInner"><span class="settingName">Size</span><span class="settingVal" id="sizeVal">Square 1500</span></div>
+          <div class="settingControl">
+            <select id="size" class="bigSelect">
+              <option value="square" selected>Square 1500×1500</option>
+              <option value="portrait">Portrait 1080×1620</option>
+              <option value="a17">Samsung A17 1080×2340</option>
+              <option value="landscape">Landscape 1920×1080</option>
+              <option value="large">Large 3000×3000</option>
+              <option value="print">Print 4000×4000</option>
+              <option value="phone">My phone 1080×2400</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="settingRow" data-key="filename">
+          <div class="settingRowInner"><span class="settingName">File name</span><span class="settingVal" id="filenameVal">—</span></div>
+          <div class="settingControl">
+            <input type="text" id="filename" class="bigInput" placeholder="cell-loom" autocomplete="off" autocapitalize="off" spellcheck="false">
+          </div>
+        </div>
+
+        <div class="settingRow" data-key="save">
+          <div class="settingRowInner"><span class="settingName">Save image</span><span class="settingVal">PNG at the chosen size</span></div>
+          <div class="settingControl">
+            <button id="btnSaveWide" class="wideBtn" type="button">Save PNG</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script src="cell-loom-engine.js"></script>
+<script src="../shared/app-kit.js"></script>
+<script src="cell-loom-app.js"></script>
+</body>
+</html>

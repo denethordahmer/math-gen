@@ -40,7 +40,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
   font-kerning:normal;font-variant-ligatures:common-ligatures}
 .hidden{display:none!important}
 .appWrap{position:fixed;inset:0;overflow:hidden}
-#mainCanvas{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;display:block}
+/* the JS sizes and places this inside the free box between the bars */
+#mainCanvas{position:absolute;top:56px;left:0;display:block;border-radius:6px;
+  box-shadow:0 10px 30px rgba(0,0,0,.35);transition:width .18s ease,height .18s ease,top .18s ease,left .18s ease}
 /* top bar */
 .topBar{position:absolute;top:0;left:0;right:0;height:calc(52px + env(safe-area-inset-top,0px));
   padding:env(safe-area-inset-top,0px) 14px 0;display:flex;align-items:center;

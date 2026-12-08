@@ -5,7 +5,7 @@
    A "recipe" is plain JSON so it can be stored in localStorage and handed
    between tools:
 
-     { style: "weave", seed: "abc", palette: [...], scale: 50, rotation: 0,
+     { style: "rosewindow", seed: "abc", palette: [...], scale: 50, rotation: 0,
        colors: 3, drift: 20, contrast: 60, grain: 0, softness: 0, ... }
 
    The same recipe must always paint the same picture, so every random choice
@@ -132,15 +132,15 @@
     return (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255;
   }
 
-  /* Pull a colour toward a neutral so fine line art stays readable on top. */
+  /* Keep a colour vivid. The old version pulled every hue toward mid grey,
+     which is why the whole tool used to look drab. At the default contrast
+     colours now pass through untouched; below it they only lose a little
+     saturation, and above it they gain some. */
   function tame(rgb, contrast) {
     var c = Math.max(0, Math.min(1, contrast));
-    var mid = 128;
-    return [
-      mid + (rgb[0] - mid) * c,
-      mid + (rgb[1] - mid) * c,
-      mid + (rgb[2] - mid) * c
-    ];
+    var boost = 0.85 + c * 0.45;
+    function sat(v) { return 128 + (v - 128) * boost; }
+    return [sat(rgb[0]), sat(rgb[1]), sat(rgb[2])];
   }
 
   function lum(hex) { return luma(toRgb(hex)); }
@@ -148,24 +148,23 @@
   /* ------------------------------------------------------------- palettes */
   /* Named sets. Each is a base list; `colors` trims it and `drift` spreads it. */
   var PALETTES = {
-    forest:   ["#0e130e", "#1c2a1b", "#34502c", "#6b8f4e", "#c9a24a", "#e8d28a"],
-    ink:      ["#0b0d12", "#1a1e28", "#2c3242", "#4a5266", "#8b93a8", "#e8ecf5"],
-    linen:    ["#e8e0cf", "#d9cdb4", "#c2b092", "#a08f6f", "#7a6a4f", "#4c4132"],
-    indigo:   ["#101a2c", "#1b2d4d", "#2f4a75", "#54739f", "#9db3d0", "#e2e9f4"],
-    clay:     ["#2a1a14", "#4d2c22", "#7a4630", "#a86a45", "#c99a6b", "#e8c9a0"],
-    slate:    ["#141821", "#232a36", "#39424f", "#5a6577", "#8b95a5", "#cfd6e0"],
-    sage:     ["#1a2117", "#2f3a27", "#4d5c3a", "#7b8f5c", "#aebf92", "#e0e8d2"],
-    plum:     ["#170f1c", "#2d1a36", "#4a2a56", "#714379", "#a06fa6", "#d3aed6"],
-    wheat:    ["#2a2416", "#463a22", "#6e5a33", "#9c8449", "#c9b478", "#efe4c2"],
-    rust:     ["#1f0e0a", "#3d1a12", "#6b2c1c", "#9c4426", "#c9703d", "#eda57a"],
-    ice:      ["#0d1518", "#1b2a2e", "#2f474d", "#587c84", "#95b6bd", "#dceef1"],
-    paper:    ["#f5f1e6", "#e6dfcd", "#d3c8b0", "#b8a98c", "#8f7f63", "#5f5340"],
-    carbon:   ["#08090b", "#15171b", "#262a30", "#3d434b", "#5f6771", "#9aa2ac"],
-    blush:    ["#2a1a1c", "#4a2a2e", "#7a4448", "#a8666a", "#d09a9a", "#f0cfcf"]
+    spectrum: ["#12021f", "#5b0f7a", "#d81b60", "#ff6a00", "#ffd400", "#00e5a0"],
+    electric: ["#070b1f", "#1d2cff", "#00c2ff", "#00ffd0", "#c6ff2e", "#ffffff"],
+    tropical: ["#05201d", "#00695c", "#00e676", "#ffeb3b", "#ff6d00", "#ff1744"],
+    neon:     ["#0d0014", "#ff00c8", "#8a2be2", "#00f0ff", "#7cff00", "#fff36b"],
+    sunset:   ["#2a0427", "#7b0f5a", "#e0195c", "#ff7a18", "#ffc300", "#fff1b8"],
+    candy:    ["#24103f", "#6a2cff", "#ff3d9a", "#ff8bd8", "#7ff0ff", "#fff6a8"],
+    royal:    ["#0a0b3d", "#2d2fc4", "#7b3ff2", "#f0007d", "#ff8f00", "#f5f0ff"],
+    ember:    ["#140303", "#5c0d05", "#c81e12", "#ff6b1a", "#ffc233", "#fff3c8"],
+    jade:     ["#02201a", "#067a5c", "#00b874", "#8cff2e", "#ffe95c", "#eafff6"],
+    lagoon:   ["#021a24", "#04668a", "#00bcd4", "#44ffd1", "#ffef7a", "#e6fbff"],
+    firework: ["#080312", "#7a00ff", "#ff006e", "#ff9a00", "#ffe600", "#00e5ff"],
+    aurora:   ["#01070f", "#00b4d8", "#4cc9f0", "#b5179e", "#f72585", "#c9ffe5"]
   };
 
   function palette(recipe) {
-    var base = PALETTES[recipe.palette] || PALETTES.ink;
+    /* a saved recipe from before a palette was renamed still has to draw */
+    var base = PALETTES[recipe.palette] || PALETTES.spectrum;
     var n = Math.max(1, Math.min(6, Number(recipe.colors || base.length)));
     var out = [];
     for (var i = 0; i < n; i++) {
@@ -238,163 +237,11 @@
 
   /* ---- family: woven ---- */
 
-  /* Multicolour weave: a plain over-under warp and weft, each thread its own
-     hue, with a soft shadow where threads cross. */
-  STYLES.weave = function (ctx, W, H, R) {
-    var step = Math.max(6, R.p * 0.5);
-    ctx.save();
-    ctx.fillStyle = css(R.cols[0]);
-    ctx.fillRect(0, 0, W, H);
 
-    /* warp (vertical) */
-    for (var x = -step; x < W + step; x += step) {
-      var c = shiftRgb(R.cols[1 + Math.floor(R.rnd() * (R.cols.length - 1))] || R.cols[0], R.rnd, 26);
-      ctx.fillStyle = css(c);
-      ctx.fillRect(x, 0, step * 0.78, H);
-      ctx.fillStyle = "rgba(0,0,0,0.16)";
-      ctx.fillRect(x + step * 0.72, 0, step * 0.08, H);
-    }
 
-    /* weft (horizontal), drawn in short runs so it passes under and over */
-    for (var y = -step; y < H + step; y += step) {
-      var c2 = shiftRgb(R.cols[1 + Math.floor(R.rnd() * (R.cols.length - 1))] || R.cols[0], R.rnd, 26);
-      for (var xx = 0; xx < W; xx += step * 2) {
-        ctx.fillStyle = css(c2, 0.92);
-        ctx.fillRect(xx, y, step, step * 0.74);
-        ctx.fillStyle = "rgba(0,0,0,0.12)";
-        ctx.fillRect(xx, y + step * 0.68, step, step * 0.08);
-      }
-    }
-    ctx.restore();
-  };
 
-  /* Tartan: a registered sett of crossed bands, mirrored so it reads as cloth. */
-  STYLES.tartan = function (ctx, W, H, R) {
-    var step = Math.max(10, R.p * 1.1);
-    ctx.save();
-    ctx.fillStyle = css(R.cols[0]);
-    ctx.fillRect(0, 0, W, H);
-    var bands = [];
-    for (var i = 0; i < 4; i++) {
-      bands.push({
-        w: step * (0.25 + R.rnd() * 0.9),
-        c: R.cols[(i + 1) % R.cols.length],
-        a: 0.35 + R.rnd() * 0.4
-      });
-    }
-    function drawAxis(horizontal) {
-      var at = 0, k = 0;
-      while (at < (horizontal ? W : H)) {
-        var b = bands[k % bands.length];
-        ctx.fillStyle = css(b.c, b.a);
-        if (horizontal) ctx.fillRect(at, 0, b.w, H);
-        else ctx.fillRect(0, at, W, b.w);
-        at += b.w + step * 0.55;
-        k++;
-      }
-    }
-    drawAxis(true);
-    ctx.globalCompositeOperation = "multiply";
-    drawAxis(false);
-    ctx.restore();
-    ctx.save();
-    ctx.globalAlpha = 0.1;
-    ctx.fillStyle = "#fff";
-    /* the fine overcheck thread */
-    for (var y = 0; y < H; y += step * 4) ctx.fillRect(0, y, W, 1.5);
-    ctx.restore();
-  };
 
-  /* Plaid: wide soft bands, low contrast, blurred edges. */
-  STYLES.plaid = function (ctx, W, H, R) {
-    var step = Math.max(24, R.p * 3.2);
-    ctx.save();
-    ctx.fillStyle = css(R.cols[0]);
-    ctx.fillRect(0, 0, W, H);
-    ctx.filter = "blur(" + Math.max(2, step * 0.12).toFixed(1) + "px)";
-    for (var i = 0; i < 6; i++) {
-      var c = R.cols[1 + (i % Math.max(1, R.cols.length - 1))];
-      var w = step * (0.5 + R.rnd() * 1.6);
-      var at = R.rnd() * W;
-      ctx.fillStyle = css(c, 0.28);
-      ctx.fillRect(at, -step, w, H + step * 2);
-    }
-    for (var j = 0; j < 5; j++) {
-      var c2 = R.cols[1 + (j % Math.max(1, R.cols.length - 1))];
-      var h2 = step * (0.4 + R.rnd() * 1.4);
-      var y = R.rnd() * H;
-      ctx.fillStyle = css(c2, 0.24);
-      ctx.fillRect(-step, y, W + step * 2, h2);
-    }
-    ctx.filter = "none";
-    ctx.restore();
-  };
 
-  /* Herringbone: broken zigzag columns, the twill direction alternates. */
-  STYLES.herringbone = function (ctx, W, H, R) {
-    var step = Math.max(8, R.p * 0.8);
-    var run = step * 4;
-    ctx.save();
-    ctx.fillStyle = css(R.cols[0]);
-    ctx.fillRect(0, 0, W, H);
-    ctx.lineWidth = Math.max(1.2, step * 0.22);
-    for (var col = 0; col < W + run; col += run) {
-      var up = (col / run) % 2 === 0;
-      ctx.strokeStyle = css(R.cols[1 + (Math.floor(col / run) % Math.max(1, R.cols.length - 1))] || R.cols[1], 0.85);
-      ctx.beginPath();
-      var y0 = up ? 0 : H;
-      ctx.moveTo(col, y0);
-      ctx.lineTo(col + run, up ? H : 0);
-      ctx.stroke();
-    }
-    /* merge the strokes into a woven rib with a soft overlay */
-    ctx.globalCompositeOperation = "multiply";
-    ctx.globalAlpha = 0.25;
-    for (var x = 0; x < W; x += step) {
-      ctx.fillStyle = R.rnd() > 0.5 ? "#ffffff" : "#000000";
-      ctx.fillRect(x, 0, step * 0.5, H);
-    }
-    ctx.restore();
-  };
-
-  /* Twill: a diagonal float, near-flat, with a raised rib every few threads. */
-  STYLES.twill = function (ctx, W, H, R) {
-    var step = Math.max(5, R.p * 0.45);
-    ctx.save();
-    ctx.fillStyle = css(R.cols[0]);
-    ctx.fillRect(0, 0, W, H);
-    for (var y = -step * 4; y < H + step * 4; y += step) {
-      for (var x = -step * 4; x < W + step * 4; x += step * 2) {
-        var off = (y / step) % 4 * step;
-        var c = R.cols[1 + (Math.floor((x + off) / step) % Math.max(1, R.cols.length - 1))] || R.cols[1];
-        ctx.fillStyle = css(c, 0.5);
-        ctx.fillRect(x + off, y, step * 0.9, step * 0.45);
-      }
-    }
-    ctx.restore();
-  };
-
-  /* Basket weave: chunky two-over-two blocks, a coarse lattice. */
-  STYLES.basket = function (ctx, W, H, R) {
-    var step = Math.max(14, R.p * 1.6);
-    ctx.save();
-    ctx.fillStyle = css(R.cols[0]);
-    ctx.fillRect(0, 0, W, H);
-    for (var row = 0; row * step < H; row++) {
-      for (var col = 0; col * step < W; col++) {
-        var horizontal = (row + col) % 2 === 0;
-        var c = R.cols[1 + ((row * 3 + col) % Math.max(1, R.cols.length - 1))] || R.cols[1];
-        var pad = step * 0.06;
-        ctx.fillStyle = css(shiftRgb(c, R.rnd, 18));
-        if (horizontal) ctx.fillRect(col * step + pad, row * step + pad, step - pad * 2, step * 0.44);
-        else ctx.fillRect(col * step + pad, row * step + pad, step * 0.44, step - pad * 2);
-        ctx.fillStyle = "rgba(0,0,0,0.1)";
-        if (horizontal) ctx.fillRect(col * step, row * step + step * 0.5, step, step * 0.06);
-        else ctx.fillRect(col * step + step * 0.5, row * step, step * 0.06, step);
-      }
-    }
-    ctx.restore();
-  };
 
   /* Ikat: feathered dye blur along one axis, so every motif edge bleeds. */
   STYLES.ikat = function (ctx, W, H, R) {
@@ -481,50 +328,36 @@
     ctx.restore();
   };
 
-  /* Damask: tone-on-tone figured ground, very low contrast, woven sheen. */
-  STYLES.damask = function (ctx, W, H, R) {
-    var step = Math.max(20, R.p * 2.4);
-    ctx.save();
-    ctx.fillStyle = css(R.cols[0]);
-    ctx.fillRect(0, 0, W, H);
-    var ink = R.cols[Math.min(1, R.cols.length - 1)];
-    for (var row = -1; row * step * 1.3 < H + step; row++) {
-      for (var col = -1; col * step < W + step; col++) {
-        var cx = col * step + (row % 2 ? step / 2 : 0);
-        var cy = row * step * 1.3;
-        ctx.fillStyle = css(mixRgb(R.cols[0], ink, 0.22));
-        /* an ogee leaf, mirrored */
-        ctx.beginPath();
-        ctx.moveTo(cx, cy - step * 0.42);
-        ctx.bezierCurveTo(cx + step * 0.3, cy - step * 0.2, cx + step * 0.3, cy + step * 0.2, cx, cy + step * 0.42);
-        ctx.bezierCurveTo(cx - step * 0.3, cy + step * 0.2, cx - step * 0.3, cy - step * 0.2, cx, cy - step * 0.42);
-        ctx.fill();
-        ctx.strokeStyle = css(ink, 0.18);
-        ctx.lineWidth = Math.max(0.8, step * 0.02);
-        ctx.stroke();
-      }
-    }
-    ctx.restore();
-  };
 
   /* Jacquard: a figured cloth where every cell is a woven pixel. */
   STYLES.jacquard = function (ctx, W, H, R) {
-    var step = Math.max(4, R.p * 0.32);
+    /* A fine figured cloth: small cells with soft edges, in long horizontal
+       colour runs like woven floats. A hairline pattern replaces the old
+       heavy black rules that made the cells read as blocks. */
+    var step = Math.max(3, R.p * 0.22);
+    var cols = R.cols.length;
     ctx.save();
     ctx.fillStyle = css(R.cols[0]);
     ctx.fillRect(0, 0, W, H);
+    var run = -1, runCol = 0, runLeft = 0;
     for (var y = 0; y * step < H; y++) {
       for (var x = 0; x * step < W; x++) {
-        var n = R.rnd();
-        var c = R.cols[1 + Math.floor(n * Math.max(1, R.cols.length - 1))] || R.cols[1];
-        ctx.fillStyle = css(c, 0.35 + (n > 0.5 ? 0.3 : 0.05));
-        ctx.fillRect(x * step, y * step, step * 0.94, step * 0.94);
+        if (runLeft <= 0) {
+          runCol = 1 + Math.floor(R.rnd() * Math.max(1, cols - 1));
+          runLeft = 3 + Math.floor(R.rnd() * 9);
+        }
+        runLeft--;
+        var c = R.cols[Math.min(cols - 1, runCol)] || R.cols[1];
+        var lift = 0.55 + R.rnd() * 0.45;
+        ctx.fillStyle = css(mixRgb(c, [255, 255, 255], (1 - lift) * 0.35), 0.9);
+        ctx.fillRect(x * step, y * step, step + 0.5, step + 0.5);
       }
     }
-    /* the weave grid on top keeps it from reading as noise */
-    ctx.fillStyle = "rgba(0,0,0,0.18)";
-    for (var yy = 0; yy < H; yy += step * 3) ctx.fillRect(0, yy, W, Math.max(1, step * 0.3));
-    for (var xx = 0; xx < W; xx += step * 3) ctx.fillRect(xx, 0, Math.max(1, step * 0.3), H);
+    /* a fine thread lattice, light enough to read as cloth */
+    ctx.fillStyle = "rgba(0,0,0,0.10)";
+    for (var yy = 0; yy < H; yy += step * 4) ctx.fillRect(0, yy, W, Math.max(0.5, step * 0.12));
+    ctx.fillStyle = "rgba(255,255,255,0.07)";
+    for (var xx = 0; xx < W; xx += step * 4) ctx.fillRect(xx, 0, Math.max(0.5, step * 0.12), H);
     ctx.restore();
   };
 
@@ -532,61 +365,62 @@
 
   /* Cyanotype: sun-blue ground with bleached, uneven highlights. */
   STYLES.cyanotype = function (ctx, W, H, R) {
-    var step = Math.max(20, R.p * 2.6);
+    /* A sun print: deep cyan field, a ghosted sun disc, botanical stems and
+       bleached streaks. Drawn from the palette so it is never just navy. */
+    var step = Math.max(16, R.p * 2.2);
     ctx.save();
     var base = R.cols[0];
     var g = ctx.createLinearGradient(0, 0, W * 0.4, H);
-    g.addColorStop(0, css(mixRgb(base, [20, 40, 90], 0.55)));
-    g.addColorStop(0.55, css(mixRgb(base, [30, 70, 140], 0.35)));
-    g.addColorStop(1, css(mixRgb(base, [10, 24, 56], 0.6)));
+    g.addColorStop(0, css(mixRgb(base, R.cols[2] || [30, 70, 140], 0.55)));
+    g.addColorStop(0.55, css(mixRgb(base, R.cols[1] || [10, 40, 90], 0.4)));
+    g.addColorStop(1, css(base));
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
 
-    /* bleached wash patches, big and soft */
-    for (var i = 0; i < 14; i++) {
-      var cx = R.rnd() * W, cy = R.rnd() * H, r = step * (1.4 + R.rnd() * 4);
-      var rg = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-      rg.addColorStop(0, "rgba(225,238,255,0.20)");
-      rg.addColorStop(1, "rgba(225,238,255,0)");
-      ctx.fillStyle = rg;
-      ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
-    }
-    /* fine chemical speckle */
-    ctx.fillStyle = "rgba(240,248,255,0.18)";
-    for (var s = 0; s < W * H / 2600; s++) {
-      ctx.fillRect(R.rnd() * W, R.rnd() * H, 1.3, 1.3);
-    }
-    ctx.restore();
-  };
+    /* the sun */
+    var sx = W * 0.5, sy = H * 0.38, sr = Math.min(W, H) * 0.3;
+    var sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, sr);
+    sg.addColorStop(0, "rgba(255,255,255,0.55)");
+    sg.addColorStop(0.6, css(R.cols[Math.min(3, R.cols.length - 1)], 0.22));
+    sg.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = sg;
+    ctx.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
 
-  /* Cold-press paper: pebbled tooth with a broad raking light. */
-  STYLES.paper = function (ctx, W, H, R) {
-    var step = Math.max(3, R.p * 0.22);
-    ctx.save();
-    ctx.fillStyle = css(R.cols[0]);
-    ctx.fillRect(0, 0, W, H);
-    for (var y = 0; y < H; y += step) {
-      for (var x = 0; x < W; x += step) {
-        var n = R.rnd();
-        if (n > 0.55) {
-          ctx.fillStyle = "rgba(0,0,0," + (0.02 + n * 0.05).toFixed(3) + ")";
-          ctx.beginPath();
-          ctx.arc(x + R.rnd() * step, y + R.rnd() * step, step * (0.2 + R.rnd() * 0.45), 0, Math.PI * 2);
-          ctx.fill();
-        } else if (n < 0.25) {
-          ctx.fillStyle = "rgba(255,255,255,0.05)";
-          ctx.fillRect(x, y, step * 0.7, step * 0.7);
-        }
+    /* stems and fronds, drawn in a pale wash */
+    ctx.strokeStyle = "rgba(235,250,255,0.30)";
+    ctx.lineCap = "round";
+    for (var i = 0; i < 9; i++) {
+      var x0 = R.rnd() * W, y0 = H * (0.6 + R.rnd() * 0.4);
+      ctx.lineWidth = 1 + R.rnd() * 2;
+      ctx.beginPath(); ctx.moveTo(x0, y0);
+      var x = x0, y = y0;
+      for (var k = 0; k < 5; k++) {
+        x += (R.rnd() - 0.5) * step * 2;
+        y -= step * (0.5 + R.rnd());
+        ctx.lineTo(x, y);
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + step * 0.5, y - step * 0.3);
+        ctx.moveTo(x, y);
       }
+      ctx.stroke();
     }
-    var g = ctx.createLinearGradient(0, 0, W * 0.6, H);
-    g.addColorStop(0, "rgba(255,255,255,0.10)");
-    g.addColorStop(0.5, "rgba(0,0,0,0)");
-    g.addColorStop(1, "rgba(0,0,0,0.08)");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+    /* bleached streaks and fine chemical speckle */
+    ctx.globalCompositeOperation = "lighter";
+    for (var b = 0; b < 6; b++) {
+      var lx = R.rnd() * W, ly = R.rnd() * H, lr = step * (2 + R.rnd() * 5);
+      var lg = ctx.createRadialGradient(lx, ly, 0, lx, ly, lr);
+      lg.addColorStop(0, "rgba(225,245,255,0.16)");
+      lg.addColorStop(1, "rgba(225,245,255,0)");
+      ctx.fillStyle = lg;
+      ctx.fillRect(lx - lr, ly - lr, lr * 2, lr * 2);
+    }
+    ctx.fillStyle = "rgba(240,250,255,0.22)";
+    for (var sp = 0; sp < W * H / 2000; sp++) {
+      ctx.fillRect(R.rnd() * W, R.rnd() * H, 1.4, 1.4);
+    }
     ctx.restore();
   };
+
 
   /* Suminagashi: concentric ink rings floated on water, never repeating. */
   STYLES.suminagashi = function (ctx, W, H, R) {
@@ -613,25 +447,30 @@
 
   /* Grid: a precise modular lattice, with a little weight variation. */
   STYLES.grid = function (ctx, W, H, R) {
-    var step = Math.max(12, R.p * 1.4);
+    /* A luminous technical grid: dark field, glowing rules, a few hot lines. */
+    var step = Math.max(10, R.p * 1.1);
     ctx.save();
-    ctx.fillStyle = css(R.cols[0]);
+    var g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, css(R.cols[0]));
+    g.addColorStop(1, css(mixRgb(R.cols[0], R.cols[1], 0.45)));
+    ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
-    var c = R.cols[Math.min(1, R.cols.length - 1)];
-    ctx.strokeStyle = css(c, 0.4);
-    for (var x = 0; x <= W; x += step) {
-      ctx.lineWidth = (x / step) % 5 === 0 ? 2 : 1;
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, H);
-      ctx.stroke();
+    ctx.shadowBlur = step * 0.5;
+    for (var x = 0; x <= W + step; x += step) {
+      var hot = Math.round(x / step) % 5 === 0;
+      var cxCol = R.cols[hot ? Math.min(R.cols.length - 1, 3) : 1] || R.cols[1];
+      ctx.strokeStyle = css(cxCol, hot ? 0.85 : 0.32);
+      ctx.shadowColor = css(cxCol, 0.6);
+      ctx.lineWidth = hot ? Math.max(1.5, step * 0.06) : 1;
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
     }
-    for (var y = 0; y <= H; y += step) {
-      ctx.lineWidth = (y / step) % 5 === 0 ? 2 : 1;
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(W, y);
-      ctx.stroke();
+    for (var y = 0; y <= H + step; y += step) {
+      var hotY = Math.round(y / step) % 5 === 0;
+      var cy = R.cols[1] || R.cols[0];
+      ctx.strokeStyle = css(hotY ? R.cols[Math.min(R.cols.length - 1, 4)] : cy, hotY ? 0.8 : 0.3);
+      ctx.shadowColor = css(hotY ? R.cols[Math.min(R.cols.length - 1, 4)] : cy, 0.6);
+      ctx.lineWidth = hotY ? Math.max(1.5, step * 0.06) : 1;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
     }
     ctx.restore();
   };
@@ -659,41 +498,33 @@
 
   /* Radial glow: a central bloom fading to the edges. */
   STYLES.glow = function (ctx, W, H, R) {
-    ctx.save();
-    var base = R.cols[0];
-    var light = R.cols[R.cols.length - 1];
-    ctx.fillStyle = css(base);
-    ctx.fillRect(0, 0, W, H);
-    var g = ctx.createRadialGradient(W * 0.5, H * 0.42, 0,
-      W * 0.5, H * 0.42, Math.max(W, H) * 0.78);
-    g.addColorStop(0, css(light, 0.5));
-    g.addColorStop(0.45, css(mixRgb(base, light, 0.4), 0.24));
-    g.addColorStop(1, css(base, 0));
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
-    ctx.restore();
-  };
-
-  /* Smoke: curling plumes over a dark base, thinning as they rise. */
-  STYLES.smoke = function (ctx, W, H, R) {
+    /* Layered blooms: several soft light sources, each in its own hue, with a
+       narrow white core. The old version was one faint gradient. */
     ctx.save();
     ctx.fillStyle = css(R.cols[0]);
     ctx.fillRect(0, 0, W, H);
-    var light = R.cols[R.cols.length - 1];
-    ctx.globalCompositeOperation = "screen";
-    for (var i = 0; i < 22; i++) {
-      var x = W * (0.2 + R.rnd() * 0.6);
-      var y = H * (0.35 + R.rnd() * 0.7);
-      var r = Math.min(W, H) * (0.08 + R.rnd() * 0.22);
-      var g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, css(light, 0.055));
-      g.addColorStop(0.6, css(light, 0.02));
-      g.addColorStop(1, css(light, 0));
-      ctx.fillStyle = g;
-      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    var big = Math.max(W, H);
+    for (var i = 1; i < R.cols.length; i++) {
+      var cx = W * (0.15 + R.rnd() * 0.7);
+      var cy = H * (0.12 + R.rnd() * 0.76);
+      var r = big * (0.28 + R.rnd() * 0.45);
+      var col = R.cols[i];
+      var rg = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      rg.addColorStop(0, css(mixRgb(col, [255, 255, 255], 0.35), 0.9));
+      rg.addColorStop(0.22, css(col, 0.55));
+      rg.addColorStop(1, css(col, 0));
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, W, H);
+      var core = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 0.1);
+      core.addColorStop(0, "rgba(255,255,255,0.95)");
+      core.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = core;
+      ctx.fillRect(cx - r * 0.1, cy - r * 0.1, r * 0.2, r * 0.2);
     }
     ctx.restore();
   };
+
 
   /* ---- family: intricate (the showpieces) ---- */
 
@@ -795,124 +626,7 @@
     ctx.restore();
   };
 
-  /* Fluid marbling: real domain-warped noise, so the veins curl like ink in a
-     bath. Two warped fields at different frequencies give the fine secondary
-     filaments that read as expensive rather than blobby. */
-  STYLES.filament = function (ctx, W, H, R) {
-    var gw = 180, gh = Math.max(120, Math.round(180 * H / W));
-    var base = document.createElement("canvas");
-    base.width = gw; base.height = gh;
-    var bc = base.getContext("2d");
-    var img = bc.createImageData(gw, gh);
 
-    function noiseGrid(nx, ny) {
-      var g = new Float32Array(nx * ny);
-      for (var i = 0; i < g.length; i++) g[i] = R.rnd();
-      return g;
-    }
-    function sample(g, nx, ny, x, y) {
-      var x0 = Math.floor(x), y0 = Math.floor(y);
-      var fx = x - x0, fy = y - y0;
-      var sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
-      function at(ix, iy) {
-        var ax = ((ix % nx) + nx) % nx, ay = ((iy % ny) + ny) % ny;
-        return g[ay * nx + ax];
-      }
-      var a = at(x0, y0), b = at(x0 + 1, y0), c = at(x0, y0 + 1), d = at(x0 + 1, y0 + 1);
-      return (a + (b - a) * sx) * (1 - sy) + (c + (d - c) * sx) * sy;
-    }
-
-    var A = noiseGrid(6, 6);
-    var B = noiseGrid(4, 4);
-    var C = noiseGrid(9, 9);
-    var n = R.cols.length;
-
-    for (var y = 0; y < gh; y++) {
-      for (var x = 0; x < gw; x++) {
-        var u = x / gw * 6, v = y / gh * 6;
-        /* two-stage warp: the second pass is what turns blobs into veins */
-        var wx = sample(B, 4, 4, x / gw * 4, y / gh * 4) - 0.5;
-        var wy = sample(B, 4, 4, x / gw * 4 + 2.3, y / gh * 4 + 1.7) - 0.5;
-        var u2 = u + wx * 2.6, v2 = v + wy * 2.6;
-        var val = sample(A, 6, 6, u2, v2);
-        /* band it hard: a marbled vein is a narrow edge, not a soft gradient */
-        var band = Math.abs(val - 0.5) * 2;
-        band = Math.pow(1 - band, 6);
-        var fine = sample(C, 9, 9, x / gw * 9 + wx * 3, y / gh * 9 + wy * 3);
-        var t = clamp(band * 0.75 + fine * 0.35, 0, 0.999);
-        var c = R.cols[Math.floor(t * n)];
-        var o = (y * gw + x) * 4;
-        img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
-      }
-    }
-    bc.putImageData(img, 0, 0);
-    ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-    ctx.translate(W / 2, H / 2);
-    ctx.rotate(-0.18);
-    ctx.translate(-W / 2, -H / 2);
-    ctx.drawImage(base, -W * 0.08, -H * 0.08, W * 1.16, H * 1.16);
-    ctx.restore();
-  };
-
-  /* Moire: two fine line gratings laid at a small angle to each other. Where
-     the lines cross they interfere, and the eye reads broad curved bands that
-     were never drawn. This is the classic engraving trick and costs almost
-     nothing: two loops of straight lines. */
-  STYLES.moire = function (ctx, W, H, R) {
-    var diag = Math.sqrt(W * W + H * H) * 1.2;
-    var step = Math.max(3.5, R.p * 0.28);
-    var a1 = -0.5 + R.rnd() * 0.3;
-    var a2 = a1 + (0.035 + R.rnd() * 0.06);
-    var c1 = R.cols[1 + (R.cols.length > 2 ? 1 : 0)] || R.cols[0];
-    var c2 = R.cols[R.cols.length - 1];
-    var lw = Math.max(0.6, Math.min(W, H) * 0.0018);
-
-    ctx.save();
-    ctx.fillStyle = css(R.cols[0]);
-    ctx.fillRect(0, 0, W, H);
-    ctx.translate(W / 2, H / 2);
-
-    /* first grating */
-    ctx.save();
-    ctx.rotate(a1);
-    ctx.strokeStyle = css(c1, 0.34);
-    ctx.lineWidth = lw;
-    ctx.beginPath();
-    for (var i = -diag / 2; i < diag / 2; i += step) {
-      ctx.moveTo(-diag / 2, i);
-      ctx.lineTo(diag / 2, i);
-    }
-    ctx.stroke();
-    ctx.restore();
-
-    /* second grating, a hair off the first */
-    ctx.save();
-    ctx.rotate(a2);
-    ctx.strokeStyle = css(c2, 0.22);
-    ctx.lineWidth = lw;
-    ctx.beginPath();
-    for (var j = -diag / 2; j < diag / 2; j += step * 1.02) {
-      ctx.moveTo(-diag / 2, j);
-      ctx.lineTo(diag / 2, j);
-    }
-    ctx.stroke();
-    ctx.restore();
-
-    /* a third, radial set: the bands curve instead of running straight */
-    var spokes = Math.round(48 + R.rnd() * 40);
-    ctx.strokeStyle = css(c2, 0.14);
-    ctx.lineWidth = lw;
-    for (var k = 0; k < spokes; k++) {
-      var a = (k / spokes) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * diag * 0.06, Math.sin(a) * diag * 0.06);
-      ctx.lineTo(Math.cos(a) * diag * 0.5, Math.sin(a) * diag * 0.5);
-      ctx.stroke();
-    }
-    ctx.restore();
-  };
 
   /* ---- family: impact (strict symmetry, high detail) ---- */
 
@@ -1633,7 +1347,10 @@
 
       /* Lift the line toward the pen colour: bright on dark paper, dark on
          light paper, so it shows on every palette. */
-      ctx.strokeStyle = css(mixRgb(col, ink, 0.80), 0.55 + fine * 0.35);
+      ctx.strokeStyle = css(mixRgb(col, ink, 0.70), 0.55 + fine * 0.35);
+      ctx.lineWidth = Math.max(1.4, Math.min(W, H) * 0.004);
+      ctx.shadowBlur = Math.min(W, H) * 0.012;
+      ctx.shadowColor = css(col, 0.9);
       ctx.beginPath();
       for (var s = 0; s <= steps; s++) {
         var t = (s / steps) * Math.PI * 2;
@@ -1644,6 +1361,11 @@
       }
       ctx.closePath();
       ctx.stroke();
+      /* a translucent wash inside the ring, so the rosette reads as colour
+         rather than a faint outline */
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = css(col, 0.10);
+      ctx.fill();
     }
 
     /* a bright centre knot and a fine crown, both symmetric by construction */
@@ -1777,20 +1499,22 @@
     var R = recipe || {};
     var rnd = rngFrom(String(R.seed || "backdrop"));
     var cols = palette(R);
-    var contrast = 0.35 + clamp(num(R.contrast, 60), 0, 100) / 100 * 0.65;
+    var contrast = clamp(num(R.contrast, 60), 0, 100) / 100;
 
     var resolved = {
       rnd: rnd,
       seed: String(R.seed || "backdrop"),
       cols: cols.map(function (c) { return tame(c, contrast); }),
-      p: Math.max(4, Math.min(W, H) / 40 * scaleOf(R)),
+      /* The step follows the long edge, so a small preview and a large export
+         show the same pattern at the same fineness. */
+      p: Math.max(3, Math.max(W, H) / 40 * scaleOf(R)),
       /* Per-style settings live in R.opts, a plain object of numbers and
          strings. Every style reads its own keys with a default, so a recipe
          written before a setting existed still draws. */
       opts: R.opts || {}
     };
 
-    var style = STYLES[R.style] || STYLES.weave;
+    var style = STYLES[R.style] || STYLES.rosewindow;
 
     ctx.save();
     if (num(R.rotation, 0) !== 0) {
@@ -1818,13 +1542,11 @@
     draw: draw,
     styles: STYLES,
     families: {
-      woven: ["weave", "tartan", "plaid", "herringbone", "twill", "basket", "ikat", "kilim", "shibori", "damask", "jacquard"],
-      paper: ["cyanotype", "paper", "suminagashi"],
-      geometric: ["grid", "dots"],
-      light: ["glow", "smoke"],
-      intricate: ["guilloche", "starquilt", "filament", "moire"],
-      impact: ["quasicrystal", "hyperbolic", "cymatic", "kaleido",
-               "rosewindow", "peacock", "harmonograph", "cosmati"]
+      radial: ["rosewindow", "peacock", "cosmati", "starquilt"],
+      optical: ["quasicrystal", "hyperbolic", "kaleido", "cymatic",
+                "guilloche", "suminagashi", "harmonograph"],
+      colour: ["jacquard", "kilim", "ikat", "shibori", "cyanotype",
+               "dots", "grid", "glow"]
     },
     palettes: PALETTES,
     paletteNames: Object.keys(PALETTES),
